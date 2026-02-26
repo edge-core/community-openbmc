@@ -1,0 +1,6 @@
+[Unit]
+Description=Oem Reset Chip
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/oem_reset_chip.sh %I

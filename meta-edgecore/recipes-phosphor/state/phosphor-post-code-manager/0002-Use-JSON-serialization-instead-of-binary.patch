@@ -1,0 +1,63 @@
+From a87c409a4e14ba916b02fbe9e87fe68eb200307a Mon Sep 17 00:00:00 2001
+From: simon_fan <simon_fan@accton.com>
+Date: Fri, 24 Oct 2025 06:25:53 +0000
+Subject: [PATCH] Use JSON serialization instead of binary
+
+---
+ src/post_code.cpp | 12 ++++++------
+ 1 file changed, 6 insertions(+), 6 deletions(-)
+
+diff --git a/src/post_code.cpp b/src/post_code.cpp
+index e210863..dd32480 100644
+--- a/src/post_code.cpp
++++ b/src/post_code.cpp
+@@ -16,7 +16,7 @@
+ #include "post_code.hpp"
+ 
+ #include <cereal/access.hpp>
+-#include <cereal/archives/binary.hpp>
++#include <cereal/archives/json.hpp>
+ #include <cereal/cereal.hpp>
+ #include <cereal/types/map.hpp>
+ #include <cereal/types/tuple.hpp>
+@@ -147,16 +147,16 @@ fs::path PostCode::serialize(const fs::path& path)
+             return "";
+         }
+         std::ofstream osIdx(path / CurrentBootCycleIndexName, std::ios::binary);
+-        cereal::BinaryOutputArchive idxArchive(osIdx);
++        cereal::JSONOutputArchive idxArchive(osIdx);
+         idxArchive(currentBootCycleIndex);
+ 
+         uint16_t count = currentBootCycleCount();
+         std::ofstream osCnt(path / CurrentBootCycleCountName, std::ios::binary);
+-        cereal::BinaryOutputArchive cntArchive(osCnt);
++        cereal::JSONOutputArchive cntArchive(osCnt);
+         cntArchive(count);
+ 
+         std::ofstream osPostCodes(path / std::to_string(currentBootCycleIndex));
+-        cereal::BinaryOutputArchive oarchivePostCodes(osPostCodes);
++        cereal::JSONOutputArchive oarchivePostCodes(osPostCodes);
+         oarchivePostCodes(postCodes);
+         lineNum++;
+     }
+@@ -180,7 +180,7 @@ bool PostCode::deserialize(const fs::path& path, uint16_t& index)
+         if (fs::exists(path))
+         {
+             std::ifstream is(path, std::ios::in | std::ios::binary);
+-            cereal::BinaryInputArchive iarchive(is);
++            cereal::JSONInputArchive iarchive(is);
+             iarchive(index);
+             return true;
+         }
+@@ -207,7 +207,7 @@ bool PostCode::deserializePostCodes(const fs::path& path,
+         if (fs::exists(path))
+         {
+             std::ifstream is(path, std::ios::in | std::ios::binary);
+-            cereal::BinaryInputArchive iarchive(is);
++            cereal::JSONInputArchive iarchive(is);
+             iarchive(codes);
+             return true;
+         }
+-- 
+2.34.1
+

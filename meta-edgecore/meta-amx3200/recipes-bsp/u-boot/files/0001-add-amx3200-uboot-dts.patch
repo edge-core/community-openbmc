@@ -1,0 +1,24 @@
+From 22d5f65ed6ad27f8a0803e15cc2d95cde5760081 Mon Sep 17 00:00:00 2001
+From: Miles Tseng <miles_tseng@accton.com>
+Date: Fri, 17 Mar 2023 13:46:34 +0800
+Subject: [PATCH] add new dts for accton system which is a copy of
+ amx3200.dts
+
+---
+ arch/arm/dts/Makefile           |   1 +
+ arch/arm/dts/amx3200.dts | 326 ++++++++++++++++++++++++++++++++
+ 2 files changed, 327 insertions(+)
+ create mode 100644 arch/arm/dts/amx3200.dts
+
+diff --git a/arch/arm/dts/Makefile b/arch/arm/dts/Makefile
+index 97580df59b..f627c2ad9a 100755
+--- a/arch/arm/dts/Makefile
++++ b/arch/arm/dts/Makefile
+@@ -681,6 +681,7 @@ dtb-$(CONFIG_ARCH_ASPEED) += \
+ 	ast2600a1-evb.dtb \
+ 	ast2600-bletchley.dtb \
+ 	ast2600-evb.dtb \
++	amx3200.dtb \
+ 	ast2600-dcscm.dtb \
+ 	ast2600-fpga.dtb \
+ 	ast2600-intel.dtb \

@@ -1,0 +1,38 @@
+From c78caaeba6a269f516fdd639b6e1d76cc9e3ef49 Mon Sep 17 00:00:00 2001
+From: simon_fan <simon_fan@edge-core.com>
+Date: Fri, 24 Mar 2023 15:40:56 +0800
+Subject: [PATCH] Remove get revision from fpga sysfs
+
+---
+ writefrudata.cpp | 15 ---------------
+ 1 file changed, 15 deletions(-)
+
+diff --git a/writefrudata.cpp b/writefrudata.cpp
+index d7e3929..fae9b4c 100644
+--- a/writefrudata.cpp
++++ b/writefrudata.cpp
+@@ -1008,21 +1008,6 @@ int validateFRUArea(const uint8_t fruid, const char* fruFilename,
+     /*board-date format: 05/13/2020 10:10:00
+      * ex: updateValue_to_FruData(fruData, dataLen, UPDATE_BOARD_DATE, (char *)"05/13/2020 10:10:00");
+      */
+-    if(fruid == SYSTEM_FRU_ID)
+-    {
+-        hwmon_idx = get_hwmon_idx(fpga_i2c_bus, fpga_i2c_addr);
+-        rc = get_hw_version(hwmon_idx, fruid, hw_version);
+-        if (rc < 0) {
+-            /*If failed to get value(from driver), do not need to return,
+-              keep old value*/
+-            log<level::ERR>("Get hw_version failed from FPGA sysfs: board_ver.");
+-            fruSelfTestErrorCode |= INTERNAL_USE_AREA_OF_BMC_FRU_CORRUPTED;
+-        } else {
+-            /*Update product versiona*/
+-            nulen = updateValue_to_FruData(fruData, dataLen, UPDATE_PROD_VERSION, hw_version);
+-            dataLen = nulen;
+-        }
+-    }
+     if(fruid == CPUBOARD_FRU_ID)
+     {
+         hwmon_idx = get_hwmon_idx(cpucpld_i2c_bus, cpucpld_i2c_addr);
+-- 
+2.20.1
+

@@ -1,0 +1,145 @@
+From de777feb1f3fe14865f76bf8515d6bd2f9905c1c Mon Sep 17 00:00:00 2001
+From: simon_fan <simon_fan@accton.com>
+Date: Tue, 11 Feb 2025 14:28:58 +0800
+Subject: [PATCH] Global enable setting can set bits 0 2
+
+---
+ host-cmd-manager.cpp | 12 +++++++++++-
+ host-cmd-manager.hpp |  2 ++
+ systemintfcmds.cpp   | 32 +++++++++++++++++++++++++++++---
+ 3 files changed, 42 insertions(+), 4 deletions(-)
+
+diff --git a/host-cmd-manager.cpp b/host-cmd-manager.cpp
+index d12583a5..6c27a4b7 100644
+--- a/host-cmd-manager.cpp
++++ b/host-cmd-manager.cpp
+@@ -36,11 +36,17 @@ Manager::Manager(sdbusplus::bus_t& bus) :
+     hostTransitionMatch(
+         bus,
+         sdbusRule::propertiesChanged(HOST_STATE_PATH, HOST_STATE_INTERFACE),
+-        std::bind(&Manager::clearQueueOnPowerOn, this, std::placeholders::_1))
++        std::bind(&Manager::clearQueueOnPowerOn, this, std::placeholders::_1)),
++    RecMsgQueIntrEna(true)
+ {
+     // Nothing to do here.
+ }
+ 
++void Manager::set_RecMsgQueIntrEna(bool value)
++{
++    this->RecMsgQueIntrEna = value;
++}
++
+ // Called as part of READ_MSG_DATA command
+ IpmiCmdData Manager::getNextCommand()
+ {
+@@ -147,6 +153,10 @@ void Manager::checkQueueAndAlertHost()
+ // Called by specific implementations that provide commands
+ void Manager::execute(CommandHandler command)
+ {
++    if( this->RecMsgQueIntrEna == false ){
++        return;
++    }
++
+     log<level::DEBUG>("Pushing cmd on to queue",
+                       entry("COMMAND=%d", std::get<0>(command).first));
+ 
+diff --git a/host-cmd-manager.hpp b/host-cmd-manager.hpp
+index f2fe373d..566d8e3a 100644
+--- a/host-cmd-manager.hpp
++++ b/host-cmd-manager.hpp
+@@ -46,6 +46,7 @@ class Manager
+      *          host
+      */
+     IpmiCmdData getNextCommand();
++    void set_RecMsgQueIntrEna(bool value);
+ 
+     /** @brief  Pushes the command onto the queue.
+      *
+@@ -105,6 +106,7 @@ class Manager
+ 
+     /** @brief Match handler for the requested host state */
+     sdbusplus::bus::match_t hostTransitionMatch;
++    bool RecMsgQueIntrEna;
+ };
+ 
+ } // namespace command
+diff --git a/systemintfcmds.cpp b/systemintfcmds.cpp
+index ada1bfd7..8134943e 100644
+--- a/systemintfcmds.cpp
++++ b/systemintfcmds.cpp
+@@ -17,6 +17,9 @@ using namespace sdbusplus::xyz::openbmc_project::Control::server;
+ using cmdManagerPtr = std::unique_ptr<phosphor::host::command::Manager>;
+ extern cmdManagerPtr& ipmid_get_host_cmd_manager();
+ 
++static bool globalReceiveMessageQueueInterruptEnabled = true;
++static bool globalEventMessageBufferEnabled = false;
++
+ //-------------------------------------------------------------------
+ // Called by Host post response from Get_Message_Flags
+ //-------------------------------------------------------------------
+@@ -26,6 +29,15 @@ ipmi_ret_t ipmi_app_read_event(ipmi_netfn_t, ipmi_cmd_t, ipmi_request_t,
+ {
+     ipmi_ret_t rc = IPMI_CC_OK;
+ 
++    if( globalEventMessageBufferEnabled == true ){
++        *data_len = 0;
++        return IPMI_CC_SYSTEM_INFO_PARAMETER_NOT_SUPPORTED;
++    }
++    if( globalReceiveMessageQueueInterruptEnabled == false ){
++        *data_len = 0;
++        return IPMI_CC_UNSPECIFIED_ERROR;
++    }
++
+     struct oem_sel_timestamped oem_sel = {};
+     *data_len = sizeof(struct oem_sel_timestamped);
+ 
+@@ -72,6 +84,17 @@ ipmi::RspType<uint8_t> ipmiAppGetMessageFlags()
+     return ipmi::responseSuccess(setEventMsgBufferNotSupported);
+ }
+ 
++void modify_globalEnable_action(bool modify_RecMsgQueIntrEna, bool modify_EvtMsgBufEna)
++{
++    if( modify_RecMsgQueIntrEna != globalReceiveMessageQueueInterruptEnabled ){
++        globalReceiveMessageQueueInterruptEnabled = modify_RecMsgQueIntrEna;
++        ipmid_get_host_cmd_manager()->set_RecMsgQueIntrEna(modify_RecMsgQueIntrEna);
++    }
++    if( modify_EvtMsgBufEna != globalEventMessageBufferEnabled ){
++        globalEventMessageBufferEnabled = modify_EvtMsgBufEna;
++    }
++}
++
+ ipmi::RspType<bool,    // Receive Message Queue Interrupt Enabled
+               bool,    // Event Message Buffer Full Interrupt Enabled
+               bool,    // Event Message Buffer Enabled
+@@ -83,7 +106,8 @@ ipmi::RspType<bool,    // Receive Message Queue Interrupt Enabled
+               >
+     ipmiAppGetBMCGlobalEnable()
+ {
+-    return ipmi::responseSuccess(true, false, false, true, 0, false, false,
++    return ipmi::responseSuccess(globalReceiveMessageQueueInterruptEnabled,
++                 false, globalEventMessageBufferEnabled, true, 0, false, false,
+                                  false);
+ }
+ 
+@@ -114,13 +138,16 @@ ipmi::RspType<> ipmiAppSetBMCGlobalEnable(
+     // Recv Message Queue and SEL are enabled by default.
+     // Event Message buffer are disabled by default (not supported).
+     // Any request that try to change the mask will be rejected
+-    if (!receiveMessageQueueInterruptEnabled || !systemEventLogEnable ||
+-        eventMessageBufferFullInterruptEnabled || eventMessageBufferEnabled ||
++    // EC changed: receiveMessageQueueInterruptEnabled &&
++    //             eventMessageBufferEnabled can be set
++    if (!systemEventLogEnable || eventMessageBufferFullInterruptEnabled ||
+         OEM0Enabled || OEM1Enabled || OEM2Enabled || reserved)
+     {
+         return ipmi::responseInvalidFieldRequest();
+     }
+ 
++    modify_globalEnable_action(receiveMessageQueueInterruptEnabled, eventMessageBufferEnabled);
++
+     return ipmi::responseSuccess();
+ }
+ 
+-- 
+2.34.1
+

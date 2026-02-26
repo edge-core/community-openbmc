@@ -1,0 +1,32 @@
+diff --git a/sensorhandler.cpp b/sensorhandler.cpp
+index 8acabdff..41d6d258 100644
+--- a/sensorhandler.cpp
++++ b/sensorhandler.cpp
+@@ -24,6 +24,8 @@
+ static constexpr uint8_t fruInventoryDevice = 0x10;
+ static constexpr uint8_t IPMIFruInventory = 0x02;
+ static constexpr uint8_t BMCSlaveAddress = 0x20;
++#define SEL_LOGGER_SEND_TO_LOGGING_SERVICE 1
++extern const ipmi::sensor::InvObjectIDMap invSensors;
+ 
+ extern int updateSensorRecordFromSSRAESC(const void*);
+ extern sd_bus* bus;
+@@ -1441,6 +1443,18 @@ ipmi_ret_t ipmicmdPlatformEvent(ipmi_netfn_t, ipmi_cmd_t,
+         generatorID = 0xff;
+         sensorPath = "IPMB";
+     }
++#ifdef SEL_LOGGER_SEND_TO_LOGGING_SERVICE
++        for (const auto& it : invSensors)
++        {
++            if (it.second.sensorID == req->sensorNumber)
++            {
++                sensorPath = it.first;
++                break;
++            }
++        }
++        // generator ID is bmc, for ipmitool parse
++        generatorID = 0x20;
++#endif
+     // Content of event data field depends on sensor class.
+     // When data0 bit[5:4] is non-zero, valid data counts is 3.
+     // When data0 bit[7:6] is non-zero, valid data counts is 2.

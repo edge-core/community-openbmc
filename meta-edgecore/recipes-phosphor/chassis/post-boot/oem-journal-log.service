@@ -1,0 +1,11 @@
+[Unit]
+Description=Oem Journal log and kernel log
+After=systemd-journald.service
+After=post-boot.service
+
+[Service]
+Type=simple
+ExecStart=/bin/sh -c "/usr/bin/journal.sh"
+
+[Install]
+WantedBy=multi-user.target

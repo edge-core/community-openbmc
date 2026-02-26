@@ -1,0 +1,30 @@
+{
+    "coldreset_0": 1,
+    "activation_0": 0,
+    "compare_0": 0,
+    "prepare_0": 0,
+    "rollback_0": 0,
+    "description_0": "DCSCM_CPLD",
+
+    "coldreset_1": 1,
+    "activation_1": 0,
+    "compare_1": 0,
+    "prepare_1": 0,
+    "rollback_1": 0,
+    "description_1": "MAIN_CPLD",
+
+    "coldreset_2": 1,
+    "activation_2": 0,
+    "compare_2": 0,
+    "prepare_2": 0,
+    "rollback_2": 0,
+    "description_2": "FAN_CPLD",
+
+    "coldreset_3": 1,
+    "activation_3": 0,
+    "compare_3": 0,
+    "prepare_3": 0,
+    "rollback_3": 0,
+    "description_3": "LC_CPLD"
+
+}

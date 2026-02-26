@@ -1,0 +1,63 @@
+From 4250236d6e65b97de535f001f3bfb1ee9a2da67e Mon Sep 17 00:00:00 2001
+From: simon_fan <simon_fan@accton.com>
+Date: Tue, 11 Feb 2025 13:43:00 +0800
+Subject: [PATCH] handle app clear flag cmd
+
+---
+ systemintfcmds.cpp | 20 ++++++++++++++++++++
+ systemintfcmds.hpp |  1 +
+ 2 files changed, 21 insertions(+)
+
+diff --git a/systemintfcmds.cpp b/systemintfcmds.cpp
+index 23e80a22..ada1bfd7 100644
+--- a/systemintfcmds.cpp
++++ b/systemintfcmds.cpp
+@@ -124,6 +124,22 @@ ipmi::RspType<> ipmiAppSetBMCGlobalEnable(
+     return ipmi::responseSuccess();
+ }
+ 
++// Clear Message flags Command (IPMI/Section 22.3)
++ipmi_ret_t ipmi_app_clr_msg_flags(ipmi_netfn_t, ipmi_cmd_t,
++                                          ipmi_request_t,
++                                          ipmi_response_t,
++                                          ipmi_data_len_t data_len,
++                                          ipmi_context_t)
++{
++    ipmi_ret_t rc = IPMI_CC_OK;
++
++    *data_len = 0;
++
++    // Do nothing
++
++    return rc;
++}
++
+ namespace
+ {
+ // Static storage to keep the object alive during process life
+@@ -155,6 +171,10 @@ void register_netfn_app_functions()
+                           ipmi::app::cmdGetMessageFlags, ipmi::Privilege::Admin,
+                           ipmiAppGetMessageFlags);
+ 
++    // <Clear Message Flags>
++    ipmi_register_callback(NETFUN_APP, IPMI_CMD_CLEAR_MSG_FLAGS, NULL,
++                       ipmi_app_clr_msg_flags, SYSTEM_INTERFACE);
++
+     // Create new xyz.openbmc_project.host object on the bus
+     auto objPath = std::string{CONTROL_HOST_OBJ_MGR} + '/' + HOST_NAME + '0';
+ 
+diff --git a/systemintfcmds.hpp b/systemintfcmds.hpp
+index 4eb30bed..0846ccfb 100644
+--- a/systemintfcmds.hpp
++++ b/systemintfcmds.hpp
+@@ -20,6 +20,7 @@ enum ipmi_netfn_system_intf_cmds
+ {
+     IPMI_CMD_SET_BMC_GLOBAL_ENABLES = 0x2E,
+     IPMI_CMD_GET_BMC_GLOBAL_ENABLES = 0x2F,
++    IPMI_CMD_CLEAR_MSG_FLAGS = 0x30,
+     IPMI_CMD_GET_MSG_FLAGS = 0x31,
+     IPMI_CMD_READ_EVENT = 0x35,
+ };
+-- 
+2.34.1
+

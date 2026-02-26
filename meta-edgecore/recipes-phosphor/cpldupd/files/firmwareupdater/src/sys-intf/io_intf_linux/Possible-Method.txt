@@ -1,0 +1,7 @@
+JTAG
+|
++-I2C
++-GPIO-+
+       +/dev/mem
+       +/dev/cpldupd
+       +/dev/port

@@ -1,0 +1,8 @@
+[Unit]
+Description=Edgecore Power Cycle Host%i
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/bin/sh -c "ec_wdt_host_action.sh power_cycle"
+SyslogIdentifier=wdt-host-power_cycle%i

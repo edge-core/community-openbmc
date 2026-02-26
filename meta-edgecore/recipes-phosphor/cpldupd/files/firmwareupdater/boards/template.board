@@ -1,0 +1,41 @@
+#***************************************
+#* Device list configuration
+#***************************************
+#* Name: Device name
+#* Type: ALTERA | LATTICE
+#* Jtag: Jtag implementation file name
+#* Conf: $(cat << NULL
+#*         Name1 value1
+#*         Name2 value2 ...
+#*         NULL
+#*        )
+#***************************************
+
+#DEV0_Name=EM7001A_ALTERA_GPIO
+#DEV0_Type=ALTERA
+#DEV0_Jtag=EM6612BT-FLF-18-gpio.c
+#DEV0_Conf=$(cat << NULL
+#    TCK_SETUP 1
+#    TCK_HOLD  1
+#    DO_REAL_TIME_ISP 0
+#NULL
+#)
+
+#DEV1_Name=EM7001A_LATTICE_GPIO
+#DEV1_Type=LATTICE
+#DEV1_Jtag=EM7001A-0914-08-gpio.c
+#DEV1_Conf=$(cat << NULL
+#    TCK_SETUP 1
+#    TCK_HOLD  1
+#NULL
+#)
+
+#DEV2_Name=ES7632BT2_ALTERA_GPIO
+#DEV2_Type=ALTERA
+#DEV2_Jtag=ES7632XC-1114-168ZZ-gpio.c
+#DEV2_Conf=$(cat << NULL
+#    TCK_SETUP 1
+#    TCK_HOLD  1
+#    DO_REAL_TIME_ISP 0
+#NULL
+#)

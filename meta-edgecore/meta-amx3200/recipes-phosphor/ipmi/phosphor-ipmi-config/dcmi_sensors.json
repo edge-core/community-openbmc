@@ -1,0 +1,25 @@
+{
+    "inlet": [
+        {"instance": 1, "dbus": "/xyz/openbmc_project/sensors/temperature/LM75_0x4F", "record_id": 10}
+    ],
+    "baseboard": [
+        {"instance": 1, "dbus": "/xyz/openbmc_project/sensors/temperature/LM75_0x4B", "record_id": 20},
+        {"instance": 2, "dbus": "/xyz/openbmc_project/sensors/temperature/TMP431_0x4C_U50", "record_id": 21},
+        {"instance": 3, "dbus": "/xyz/openbmc_project/sensors/temperature/TMP431_0x4C_MAC", "record_id": 22},
+        {"instance": 4, "dbus": "/xyz/openbmc_project/sensors/temperature/LM75_0x4D", "record_id": 23},
+        {"instance": 5, "dbus": "/xyz/openbmc_project/sensors/temperature/LM75_0x4E", "record_id": 24}
+    ],
+    "cpu": [
+        {"instance": 1, "dbus": "/xyz/openbmc_project/sensors/temperature/DIMM_A1", "record_id": 40},
+        {"instance": 2, "dbus": "/xyz/openbmc_project/sensors/temperature/DIMM_B1", "record_id": 41},
+        {"instance": 3, "dbus": "/xyz/openbmc_project/sensors/temperature/CPU_Die", "record_id": 42},
+        {"instance": 4, "dbus": "/xyz/openbmc_project/sensors/temperature/Core_1", "record_id": 43},
+        {"instance": 5, "dbus": "/xyz/openbmc_project/sensors/temperature/Core_2", "record_id": 44},
+        {"instance": 6, "dbus": "/xyz/openbmc_project/sensors/temperature/Core_3", "record_id": 45},
+        {"instance": 7, "dbus": "/xyz/openbmc_project/sensors/temperature/Core_4", "record_id": 46},
+        {"instance": 8, "dbus": "/xyz/openbmc_project/sensors/temperature/Core_5", "record_id": 47},
+        {"instance": 9, "dbus": "/xyz/openbmc_project/sensors/temperature/Core_6", "record_id": 48},
+        {"instance": 10, "dbus": "/xyz/openbmc_project/sensors/temperature/Core_7", "record_id": 49},
+        {"instance": 11, "dbus": "/xyz/openbmc_project/sensors/temperature/Core_8", "record_id": 50}
+    ]
+}

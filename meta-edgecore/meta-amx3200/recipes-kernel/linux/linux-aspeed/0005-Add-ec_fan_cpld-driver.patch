@@ -1,0 +1,41 @@
+From b1608ff25b4e6ea937ebd72c225f9d72656f7eb2 Mon Sep 17 00:00:00 2001
+From: simon_fan <simon_fan@edge-core.com>
+Date: Thu, 20 May 2021 15:57:37 +0800
+Subject: [PATCH] add EC fan cpld driver
+
+---
+ drivers/hwmon/Kconfig  | 5 +++++
+ drivers/hwmon/Makefile | 1 +
+ 2 files changed, 6 insertions(+)
+
+diff --git a/drivers/hwmon/Kconfig b/drivers/hwmon/Kconfig
+index f06fb11eff2c..936adaf1b386 100644
+--- a/drivers/hwmon/Kconfig
++++ b/drivers/hwmon/Kconfig
+@@ -1955,6 +1955,11 @@ config SENSORS_EC_CPU_CPLD
+ 	help
+ 	  If you say yes here you get support for the EC CPU CPLD.
+ 
++config SENSORS_EC_FAN_CPLD
++	tristate "Edge-core FAN CPLD driver"
++	help
++	  If you say yes here you get support for the EC FAN CPLD.
++
+ if ACPI
+ 
+ comment "ACPI drivers"
+diff --git a/drivers/hwmon/Makefile b/drivers/hwmon/Makefile
+index 36f4305955bc..fc29e2c46c43 100644
+--- a/drivers/hwmon/Makefile
++++ b/drivers/hwmon/Makefile
+@@ -180,6 +180,7 @@ obj-$(CONFIG_SENSORS_WM831X)	+= wm831x-hwmon.o
+ obj-$(CONFIG_SENSORS_WM8350)	+= wm8350-hwmon.o
+ obj-$(CONFIG_SENSORS_XGENE)	+= xgene-hwmon.o
+ obj-$(CONFIG_SENSORS_EC_CPU_CPLD) += ec_cpu_cpld.o
++obj-$(CONFIG_SENSORS_EC_FAN_CPLD) += ec_fan_cpld.o
+ 
+ obj-$(CONFIG_SENSORS_OCC)	+= occ/
+ obj-$(CONFIG_PMBUS)		+= pmbus/
+-- 
+2.20.1
+

@@ -1,0 +1,70 @@
+diff --git a/writefrudata.cpp b/writefrudata.cpp
+index c34ba04..d7e3929 100644
+--- a/writefrudata.cpp
++++ b/writefrudata.cpp
+@@ -427,6 +427,57 @@ int verifyFruData(const uint8_t* data, const size_t len, bool validateCrc)
+     return EXIT_SUCCESS;
+ }
+
++/**
++ * Create  Log entry data, when fru is failured .
++ *
++ */
++int createFruFailurelogEntry(uint8_t error_code)
++{
++    auto bus = sdbusplus::bus::new_default();
++    using namespace std::string_literals;
++    static const auto intf = "xyz.openbmc_project.Logging.Create"s;
++    static const auto path = "/xyz/openbmc_project/logging"s;
++    std::string service;
++    using PropertyName = std::string;
++    using PropertyValue = std::string;
++    const std::map<PropertyName, PropertyValue> AdditionalData = {
++        {"CALLOUT_INVENTORY_PATH", "/xyz/openbmc_project/inventory/system/chassis/motherboard/fru"},
++    };
++
++    try
++    {
++        service = getService(bus, intf, path);
++    }
++    catch (const std::exception& e)
++    {
++        log<level::ERR>("Error in get service", entry("WHAT=%s", e.what()),
++                        entry("SERVICE=%s", service.c_str()),
++                        entry("PATH=%s", path.c_str()));
++        return -1;
++    }
++
++    auto entryMsg = bus.new_method_call(service.c_str(), path.c_str(),
++                                      intf.c_str(), "Create");
++
++    entryMsg.append("xyz.openbmc_project.Inventory.Error.NotPresent");
++    entryMsg.append("xyz.openbmc_project.Logging.Entry.Level.Error");
++    entryMsg.append(AdditionalData);
++    try
++    {
++        auto inventoryMgrResponseMsg = bus.call(entryMsg);
++    }
++    catch (const sdbusplus::exception::SdBusError& ex)
++    {
++        log<level::ERR>("Error in create call", entry("WHAT=%s", ex.what()),
++                        entry("SERVICE=%s", service.c_str()),
++                        entry("PATH=%s", path.c_str()));
++        return -1;
++    }
++
++    return 0;
++}
++
++
+ void set_selftest_Error_bitfield(uint8_t error_code)
+ {
+     FILE* fruSlfTFp = NULL;
+@@ -443,6 +494,7 @@ void set_selftest_Error_bitfield(uint8_t error_code)
+         }
+         fclose(fruSlfTFp);
+     }
++    createFruFailurelogEntry(error_code);
+ }
+
+ /**

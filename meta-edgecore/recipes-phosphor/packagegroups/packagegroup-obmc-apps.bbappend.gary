@@ -1,0 +1,18 @@
+RDEPENDS:${PN}-extras:append = " peci-cmds \
+                                 phytool \
+                                 jbi \
+                                 gpiocli \
+                                 usb-console \
+                                 ipmi-frugen-util \
+                                 ipmi-fruparse-util \
+                                 i2c-util \
+                                 boot-info \
+                                 diag-utils \
+                                 eeprom-util \
+                                 cpldupdate-jtag \
+                                 cpldupdate \
+                                 libcpldupdate-dll-echo \
+                                 libcpldupdate-dll-gpio \
+                                 libcpldupdate-dll-ast-jtag \
+                                 memtester \
+                               "

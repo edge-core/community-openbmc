@@ -1,0 +1,8 @@
+gen_device.c
+jtags/Makefile
+chips/Makefile
+*.depend
+build/
+.config*
+cpldupd
+cpldupd-*

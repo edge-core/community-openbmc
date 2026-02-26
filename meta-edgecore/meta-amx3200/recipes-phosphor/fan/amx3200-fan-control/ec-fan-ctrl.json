@@ -1,0 +1,25 @@
+{
+    "sensorNum": 2,
+    "pwm_Num": 3,
+    "virt_sensor_interval": 300,
+
+    "pwm_0": 6,
+    "pwm_1": 10,
+    "pwm_2": 15,
+
+    "sensorName_0": "SLED1_0x4C_PHY",
+    "tRiseA_0": 70,
+    "tFallB_0": 60,
+    "tRiseB_0": 90,
+    "tFallC_0": 80,
+    "tShutDown_lo_0": -255,
+    "tShutDown_hi_0": 105,
+
+    "sensorName_1": "SLED2_0x4C_PHY",
+    "tRiseA_1": 70,
+    "tFallB_1": 60,
+    "tRiseB_1": 90,
+    "tFallC_1": 80,
+    "tShutDown_lo_1": -255,
+    "tShutDown_hi_1": 105
+}

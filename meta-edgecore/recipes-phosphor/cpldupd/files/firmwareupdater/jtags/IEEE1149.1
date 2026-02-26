@@ -1,0 +1,172 @@
+4.2 Test clock input (TCK)
+    The test clock input (TCK) provides the clock for the test logic defined by this standard.
+
+4.2.1 Specifications
+
+Rules
+a)
+    Stored-state devices contained in the test logic shall retain their state indefinitely when the signal
+    applied to TCK is stopped at 0.
+
+Recommendations
+b)
+    Since TCK inputs for many components may be controlled from a single driver, care should be
+    taken to ensure that the load presented by TCK is as small as possible
+
+Permissions
+c)
+    Stored-state devices contained in the test logic may retain their state indefinitely when the signal
+    applied to TCK is stopped at 1.
+
+4.2.2 Description
+    The dedicated TCK input is included so that the serial test data path between components can be used
+independently of component-specific system clocks, which may vary significantly in frequency from one
+component to the next. It also permits shifting of test data concurrently with normal system operation of the
+component. The latter facility is required to support the use of the TAP and test data registers in a design for
+on-line system monitoring. The provision of an independent clock ensures that test data can be moved to or
+from a chip without changing the state of the on-chip system logic. The independent clock is also essential if
+boundary-scan registers are to be usable for board interconnect testing in all circumstances｡Xincluding cases
+where system clock signals are derived in one component for use in others.
+
+    While TCK will in many cases be driven by a free-running clock with a nominal 50% duty cycle, there may
+be situations where the clock needs to stop for a period. One example is when an ATE needs to fetch test
+data from backup memory (e.g., disc), since some test systems are unable to keep the clock running during
+such an operation. This standard requires that TCK can be stopped at 0 indefinitely without causing any
+change to the state of the test logic. While the TCK signal is stopped at 0, stored-state devices are required to
+retain their state so that the test logic may continue its operation when clock operation restarts. Optionally, a
+component also may allow TCK to be stopped at 1 for an indefinite period.
+
+    Many parts of the test logic perform operations in response to the rising or falling edge of TCK, as indicated
+by the use of the phrase "on the rising (falling) edge of TCK." These operations have to be completed within
+a fixed (frequency-independent) delay after the occurrence of the relevant change at TCK, and this delay has
+to be specified by the component supplier. Therefore, the phrase "on the rising (falling) edge of TCK"
+should be interpreted as "within a specified delay after the rising (falling) edge of TCK.
+
+    NOTE｡XIn many applications, the TCK signal applied to components that conform to this standard will have a duty
+cycle close to 50% (i.e., the periods that the clock spends at 0 and 1 will be equal) at a given frequency. It is expected that
+all propagation delays will be such that correct operation is achieved under these circumstances (50% duty cycle at a
+given TCK frequency), particularly when data is being transferred between TDO of one chip and TDI of another
+
+==========================================================================================
+4.3 Test mode select input (TMS)
+    The signal received at TMS is decoded by the TAP controller to control test operations
+
+4.3.1 Specifications
+
+Rules
+a) 
+    The signal presented at TMS shall be sampled by the test logic on the rising edge of TCK.
+b)
+    The design of the circuitry fed from TMS shall be such that an undriven input produces a logical
+    response identical to the application of a logic 1.
+
+c) Recommendations
+    Since the TMS inputs for many components may be controlled from a single driver, care should be
+    taken to ensure that the load presented by TMS is as small as possible.
+
+4.3.2 Description
+    Rule 4.3.1 b) is included so that the TAP controller is forced into the  Test-Logic-Reset controller state in the
+case of an undriven TMS pin. This ensures that normal operation of the complete design can continue with-
+out interference from the test logic (see 6.3). For TTL-compatible designs, the rule may be met by including
+a pull-up resistor in the component's TMS input circuitry.
+Signal values presented at TMS are sampled by the test logic on the rising edge of TCK. It is expected that
+the bus master (ATE, bus controller, etc.) will change the signal driven to the TMS inputs of connected
+components on the falling edge of TCK. The waveforms shown elsewhere in this standard reflect this
+expectation.
+
+==========================================================================================
+4.4 Test data input (TDI)
+    Serial test instructions and data are received by the test logic at TDI.
+4.4.1 Specifications
+
+Rules
+a)
+    The signal presented at TDI shall be sampled into the test logic on the rising edge of TCK.
+b)
+    The design of the circuitry fed from TDI shall be such that an undriven input produces a logical
+    response identical to the application of a logic 1.
+c)
+    When data is being shifted from TDI toward TDO, test data received at TDI shall appear without
+    inversion at TDO after a number of rising and falling edges of TCK determined by the length of the
+    instruction or test data register selected.
+
+4.4.2 Description
+    The data pins (TDI and TDO) provide for serial movement of test data through the circuit. The requirement
+for data to be propagated from TDI to TDO without inversion is included to simplify the operation of com-
+ponents compatible with this standard linked on a printed circuit board.
+Values presented at TDI are clocked into the selected register (instruction or test data) on a rising edge of
+TCK. It is expected that the bus master (ATE, bus controller, etc.) will change the signal driven to the TDI
+input of the first component on a serial board-level path on the falling edge of TCK. The waveforms shown
+elsewhere in this standard reflect this expectation.
+Rule 4.4.1 b) is included so that open-circuit faults in the board-level serial test data path cause a defined
+logic value to be shifted into the test logic. Note that when this constant value is shifted into the instruction
+register, the bypass register will be selected (as will be discussed further in 8.4). For TTL-compatible
+designs, this rule may be met by inclusion of a pull-up resistor in the component's TDI input circuitry.
+
+==========================================================================================
+4.5 Test data output (TDO)
+    TDO is the serial output for test instructions and data from the test logic defined in this standard.
+
+4.5.1 Specifications
+
+Rules
+a)
+    Changes in the state of the signal driven through TDO shall occur only on the falling edge of TCK.
+b)
+    The TDO driver shall be set to its inactive drive state except when the scanning of data is in progress
+    (see 6.2).
+
+4.5.2 Description
+    To ensure race-free operation, changes on TAP inputs (TMS and TDI) are clocked into the test logic defined
+by this standard on the rising edge of TCK while changes at the TAP output (TDO) occur on the falling edge
+of TCK. Similarly, for test logic able to drive or receive signals from system pins (e.g., the boundary-scan
+register), signals driven out of the component from the test logic change state on the falling edge of TCK,
+while those entering the test logic are clocked in on the rising edge (as will be discussed in 9.3).
+The contents of the selected register (instruction or data) are shifted out of TDO on the falling edge of TCK.
+In the illustrations given in this document, edge-operated circuit designs generally are used. For an edge-
+operated implementation, note that the TDO output changes shall be delayed until the falling edge of TCK,
+which can be achieved by including a flip-flop clocked by the falling edge of TCK in the TDO output buffer.
+Where the registers are constructed from master and slave latches controlled by nonoverlapping clocks, the
+retiming required by Rule 4.5.1 a) is an inherent feature of the design.
+The ability of TDO to switch between active and inactive drive is required to allow parallel, rather than
+serial, connection of board-level test data paths in cases where this is required. In TTL or CMOS technolo-
+gies, for example, this requirement may be met through use of a 3-state output buffer.
+
+==========================================================================================
+4.6 Test reset input (TRST*)
+    The optional TRST* input provides for asynchronous initialization of the TAP controller (see 6.3).
+
+4.6.1 Specifications
+
+Rules
+a)
+    If TRST* is included in the TAP, the TAP controller shall be asynchronously reset to the 
+    Test-Logic-Reset controller state when a logic 0 is applied to TRST* (see 6.3).
+    NOTE｡XAs a result of this event, all other test logic in the component is asynchronously reset to the state required in the
+    Test-Logic-Reset controller state.
+
+b)
+    If TRST* is included in the TAP, the design of the circuitry fed from that input shall be such that an
+    undriven input produces a logical response identical to the application of a logic 1.
+c)
+    TRST* shall not be used to initialize any system logic within the component.
+
+Recommendations
+d)
+    To ensure deterministic operation of the test logic, TMS should be held at 1 while the signal applied
+    at TRST* changes from 0 to 1.
+
+4.6.2 Description
+    Initialization of the TAP controller in turn causes asynchronous initialization of other test logic included in
+the design, as discussed in the subsequent clauses of this standard.
+Rule 4.6.1 b) is included to ensure that in the case of an unterminated TRST* input, test logic operation can
+proceed under control of signals applied at the TMS and TCK inputs. For TTL-compatible designs, this rule
+may be met by inclusion of a pull-up resistor in the TRST* input circuitry of the component.
+Rule 4.6.1 c) ensures that the test logic can be reset independently of the on-chip system logic. This allows
+the test logic to be disabled by hard-wiring TRST* to logic 0.
+Recommendation 4.6.1 d) is included to ensure that the test logic responds predictably when the signal
+applied to TRST* changes from 0 to 1. If rising edges occur simultaneously at TRST* and TCK when a
+logic 0 is applied to TMS, a race will occur, and the TAP controller may either remain in the 
+Test-Logic-Reset controller state or enter the 
+Run-Test/Idle controller state.
+The optional TRST* input provides for asynchronous initialization of the TAP controller (see 6.3)

@@ -1,0 +1,20 @@
+[Unit]
+Description=Stop EC Host%i
+After=obmc-host-stop-pre@%i.target
+Wants=obmc-host-stopping@%i.target
+Before=obmc-host-stopping@%i.target
+Before=obmc-host-stopped@%i.target
+Wants=obmc-power-off@%i.target
+After=obmc-power-off@%i.target
+Wants=mapper-wait@-org-openbmc-control-host%i.service
+After=mapper-wait@-org-openbmc-control-host%i.service
+Conflicts=obmc-host-start@%i.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/bin/sh -c "busctl call `mapper get-service /org/openbmc/control/host%i` /org/openbmc/control/host%i org.openbmc.control.Host shutdown"
+SyslogIdentifier=op-stop-host
+
+[Install]
+WantedBy=obmc-host-stop@%i.target

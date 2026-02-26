@@ -1,0 +1,145 @@
+From ff7b6b495f582536567a1a11a4ada3ae1d0d0440 Mon Sep 17 00:00:00 2001
+From: simon_fan <simon_fan@accton.com>
+Date: Mon, 1 Jul 2024 14:50:00 +0800
+Subject: [PATCH] drop duplicate flooding snoop message
+
+---
+ drivers/soc/aspeed/aspeed-lpc-snoop.c | 79 ++++++++++++++++++++++++++-
+ 1 file changed, 76 insertions(+), 3 deletions(-)
+
+diff --git a/drivers/soc/aspeed/aspeed-lpc-snoop.c b/drivers/soc/aspeed/aspeed-lpc-snoop.c
+index 833654e82e78..14694311adc9 100644
+--- a/drivers/soc/aspeed/aspeed-lpc-snoop.c
++++ b/drivers/soc/aspeed/aspeed-lpc-snoop.c
+@@ -57,10 +57,16 @@ struct aspeed_lpc_snoop_model_data {
+ 	unsigned int has_hicrb_ensnp;
+ };
+ 
++static	uint64_t        snoop_irq_cnt[NUM_SNOOP_CHANNELS];
++static	uint64_t        snoop_irq_drop[NUM_SNOOP_CHANNELS];
++
+ struct aspeed_lpc_snoop_channel {
+ 	struct kfifo		fifo;
+ 	wait_queue_head_t	wq;
+ 	struct miscdevice	miscdev;
++	u16             last_code;
++	unsigned long   last_jiffies;
++	int             chan_idx;
+ };
+ 
+ struct aspeed_lpc_snoop {
+@@ -125,6 +131,21 @@ static void put_fifo_with_discard(struct aspeed_lpc_snoop_channel *chan, u8 val)
+ 	wake_up_interruptible(&chan->wq);
+ }
+ 
++static int can_popup_postcode(struct aspeed_lpc_snoop_channel *chan, u8 val)
++{
++	unsigned long PopupTime = jiffies;
++
++	snoop_irq_cnt[chan->chan_idx]++;
++	if( (val == chan->last_code) &&
++	    ( ( ((PopupTime - chan->last_jiffies) * 1000) / HZ) < 200 ) ){
++		snoop_irq_drop[chan->chan_idx]++;
++		return 0;
++	}
++	chan->last_code = val;
++	chan->last_jiffies = PopupTime;
++	return 1;
++}
++
+ static irqreturn_t aspeed_lpc_snoop_irq(int irq, void *arg)
+ {
+ 	struct aspeed_lpc_snoop *lpc_snoop = arg;
+@@ -147,12 +168,16 @@ static irqreturn_t aspeed_lpc_snoop_irq(int irq, void *arg)
+ 	if (reg & HICR6_STR_SNP0W) {
+ 		u8 val = (data & SNPWDR_CH0_MASK) >> SNPWDR_CH0_SHIFT;
+ 
+-		put_fifo_with_discard(&lpc_snoop->chan[0], val);
++		if( can_popup_postcode(&lpc_snoop->chan[0], val) ){
++			put_fifo_with_discard(&lpc_snoop->chan[0], val);
++		}
+ 	}
+ 	if (reg & HICR6_STR_SNP1W) {
+ 		u8 val = (data & SNPWDR_CH1_MASK) >> SNPWDR_CH1_SHIFT;
+ 
+-		put_fifo_with_discard(&lpc_snoop->chan[1], val);
++		if( can_popup_postcode(&lpc_snoop->chan[1], val) ){
++			put_fifo_with_discard(&lpc_snoop->chan[1], val);
++		}
+ 	}
+ 
+ 	return IRQ_HANDLED;
+@@ -162,7 +187,13 @@ static int aspeed_lpc_snoop_config_irq(struct aspeed_lpc_snoop *lpc_snoop,
+ 				       struct platform_device *pdev)
+ {
+ 	struct device *dev = &pdev->dev;
+-	int rc;
++	int rc, i;
++
++	for( i=0; i<NUM_SNOOP_CHANNELS; i++ ){
++		lpc_snoop->chan[i].last_code = 0xffff;
++		lpc_snoop->chan[i].last_jiffies = 0;
++		lpc_snoop->chan[i].chan_idx = i;
++	}
+ 
+ 	lpc_snoop->irq = platform_get_irq(pdev, 0);
+ 	if (lpc_snoop->irq < 0)
+@@ -180,6 +211,46 @@ static int aspeed_lpc_snoop_config_irq(struct aspeed_lpc_snoop *lpc_snoop,
+ 	return 0;
+ }
+ 
++static ssize_t irq_cnt_show(struct device *dev,
++                              struct device_attribute *devattr, char *buf)
++{
++	return sprintf(buf, "%lld\n", (long long)snoop_irq_cnt[0]);
++}
++
++static ssize_t irq_drop_show(struct device *dev,
++                              struct device_attribute *devattr, char *buf)
++{
++	return sprintf(buf, "%lld\n", (long long)snoop_irq_drop[0]);
++}
++
++static ssize_t reset_cnt_store(struct device *dev,
++                             struct device_attribute *devattr,
++                             const char *buf, size_t count)
++{
++	snoop_irq_cnt[0] = 0;
++	snoop_irq_drop[0] = 0;
++
++	return count;
++}
++
++static DEVICE_ATTR_RO(irq_cnt);
++static DEVICE_ATTR_RO(irq_drop);
++static DEVICE_ATTR_WO(reset_cnt);
++
++static struct attribute *aspeed_snoop_attrs[] = {
++	&dev_attr_irq_cnt.attr,
++	&dev_attr_irq_drop.attr,
++	&dev_attr_reset_cnt.attr,
++	NULL
++};
++
++static const struct attribute_group aspeed_snoop_group = {
++	.attrs = aspeed_snoop_attrs,
++};
++__ATTRIBUTE_GROUPS(aspeed_snoop);
++
++static const struct attribute_group *aspeed_snoop_groups[];
++
+ static int aspeed_lpc_enable_snoop(struct aspeed_lpc_snoop *lpc_snoop,
+ 				   struct device *dev,
+ 				   int channel, u16 lpc_port)
+@@ -200,6 +271,8 @@ static int aspeed_lpc_enable_snoop(struct aspeed_lpc_snoop *lpc_snoop,
+ 	lpc_snoop->chan[channel].miscdev.name =
+ 		devm_kasprintf(dev, GFP_KERNEL, "%s%d", DEVICE_NAME, channel);
+ 	lpc_snoop->chan[channel].miscdev.fops = &snoop_fops;
++	lpc_snoop->chan[channel].miscdev.groups = aspeed_snoop_groups;
++	dev_set_drvdata(dev, &lpc_snoop->chan[channel]);
+ 	lpc_snoop->chan[channel].miscdev.parent = dev;
+ 	rc = misc_register(&lpc_snoop->chan[channel].miscdev);
+ 	if (rc)
+-- 
+2.34.1
+

@@ -1,0 +1,264 @@
+diff --git a/frug.c b/frug.c
+index 9295256..9e40b34 100644
+--- a/frug.c
++++ b/frug.c
+@@ -175,6 +175,68 @@ static fru_field_t *fru_encode_6bit(const unsigned char *s /**< [in] Input strin
+ 
+     return out;
+ }
++
++/**
++ * Allocate a buffer and decode a 6-bit ASCII string from it
++ */
++static unsigned char *fru_decode_6bit(const fru_field_t *field)
++{
++    unsigned char *out = NULL;
++    const unsigned char *s6;
++    int len, len6bit;
++    int i, i6;
++
++    if (!field) return out;
++
++    len6bit = FRU_FIELDDATALEN(field->typelen);
++    s6 = field->data;
++
++    len = FRU_6BIT_FULLLENGTH(len6bit);
++    if (!(out = malloc(len + 1))) {
++        return out;
++    }
++    DEBUG("Allocated a destination buffer at %p\n", out);
++    memset(out, 0, len + 1);
++
++    i6 = 0;
++    for(i = 0; i6 <= len6bit && i < len && s6[i6]; i++) {
++        int base = i / 4;
++        int byte = i % 4;
++
++        DEBUG("%d:%d:%d = ", base, byte, i6);
++
++        switch(byte) {
++        case 0:
++            DEBUG("%02hhX ", s6[i6]);
++            out[i] = s6[i6] & 0x3F;
++            break;
++        case 1:
++            DEBUG("%02hhX %02hhX ", s6[i6], s6[i6 + 1]);
++            out[i] = (s6[i6] >> 6) | (s6[i6+1] << 2);
++            ++i6;
++            break;
++        case 2:
++            DEBUG("%02hhX %02hhX ", s6[i6], s6[i6 + 1]);
++            out[i] = (s6[i6] >> 4) | (s6[i6+1] << 4);
++            ++i6;
++            break;
++        case 3:
++            DEBUG("%02hhX ", s6[i6]);
++            out[i] = s6[i6++] >> 2;
++            break;
++        }
++        out[i] &= 0x3F;
++        out[i] += ' ';
++        DEBUG("-> %02hhx %c\n", out[i], out[i]);
++    }
++
++    // Strip trailing spaces that could emerge when decoding a
++    // string that was a byte shorter than a multiple of 4.
++    cut_tail((char*)out);
++
++    return out;
++}
++
+ /* 2020/12/28@Michael_Shih
+  * Decode board area: Board Manufacturer, Board Product Name,
+  *                    Board Serial Number, Board Part Number
+@@ -183,6 +245,7 @@ static fru_field_t *fru_encode_6bit(const unsigned char *s /**< [in] Input strin
+  */
+ unsigned char *decode_fru_data_without_free(uint8_t* fruData, int *data_len)
+ {
++    fru_field_t *field = NULL;
+     int type=-1, len=0;
+     uint8_t typelen[1] = {0};
+     unsigned char * out;
+@@ -200,6 +263,11 @@ unsigned char *decode_fru_data_without_free(uint8_t* fruData, int *data_len)
+         case 0x01: /*11b: BCD plus*/
+             break;
+         case 0x02: /*11b: 6-bit ASCII, packed*/
++            field = malloc(sizeof(fru_field_t) + len + 1);
++            field->typelen = typelen[0];
++            memcpy(field->data, &((uint8_t*)fruData)[1], sizeof(uint8_t)*len);
++            field->data[len] = 0;
++            out = fru_decode_6bit(field);
+             break;
+         case 0x03: /*11b: 8-bit ASCII + Latin 1*/
+             memcpy(out, &((uint8_t*)fruData)[1], sizeof(uint8_t)*len);
+@@ -266,68 +334,6 @@ fru_field_t * fru_encode_data(int len, const uint8_t *data)
+ }
+ 
+ #ifdef __STANDALONE__
+-/**
+- * Allocate a buffer and decode a 6-bit ASCII string from it
+- */
+-static unsigned char *fru_decode_6bit(const fru_field_t *field)
+-{
+-    unsigned char *out = NULL;
+-    const unsigned char *s6;
+-    int len, len6bit;
+-    int i, i6;
+-
+-    if (!field) return out;
+-
+-    len6bit = FRU_FIELDDATALEN(field->typelen);
+-    s6 = field->data;
+-
+-    len = FRU_6BIT_FULLLENGTH(len6bit);
+-    if (!(out = malloc(len + 1))) {
+-        return out;
+-    }
+-    DEBUG("Allocated a destination buffer at %p\n", out);
+-    memset(out, 0, len + 1);
+-
+-    i6 = 0;
+-    for(i = 0; i6 <= len6bit && i < len && s6[i6]; i++) {
+-        int base = i / 4;
+-        int byte = i % 4;
+-
+-        DEBUG("%d:%d:%d = ", base, byte, i6);
+-
+-        switch(byte) {
+-        case 0:
+-            DEBUG("%02hhX ", s6[i6]);
+-            out[i] = s6[i6] & 0x3F;
+-            break;
+-        case 1:
+-            DEBUG("%02hhX %02hhX ", s6[i6], s6[i6 + 1]);
+-            out[i] = (s6[i6] >> 6) | (s6[i6+1] << 2);
+-            ++i6;
+-            break;
+-        case 2:
+-            DEBUG("%02hhX %02hhX ", s6[i6], s6[i6 + 1]);
+-            out[i] = (s6[i6] >> 4) | (s6[i6+1] << 4);
+-            ++i6;
+-            break;
+-        case 3:
+-            DEBUG("%02hhX ", s6[i6]);
+-            out[i] = s6[i6++] >> 2;
+-            break;
+-        }
+-        out[i] &= 0x3F;
+-        out[i] += ' ';
+-        DEBUG("-> %02hhx %c\n", out[i], out[i]);
+-    }
+-
+-    // Strip trailing spaces that could emerge when decoding a
+-    // string that was a byte shorter than a multiple of 4.
+-    cut_tail((char*)out);
+-
+-    return out;
+-}
+-
+-
+ /**
+  * Allocate a buffer and decode the data from it.
+  *
+diff --git a/writefrudata.cpp b/writefrudata.cpp
+index d32b591..f5dfaef 100644
+--- a/writefrudata.cpp
++++ b/writefrudata.cpp
+@@ -619,7 +619,7 @@ size_t updateValue_to_FruData(uint8_t* fruData, const size_t dataLen, int update
+                     }
+                     else {
+                         if( data_length != 0 ) { //storge old data
+-                            strncpy((char *)board_area[i].value, (char *)out, data_length+1);
++                            strncpy((char *)board_area[i].value, (char *)out, strlen((char *)out)+1);
+                         }
+                     }
+                     free(out);
+@@ -631,6 +631,28 @@ size_t updateValue_to_FruData(uint8_t* fruData, const size_t dataLen, int update
+                 strncpy((char *)board.pname, board_area[2].value, strlen(board_area[2].value)+1);
+                 strncpy((char *)board.serial, board_area[3].value, strlen(board_area[3].value)+1);
+                 strncpy((char *)board.pn, board_area[4].value, strlen(board_area[4].value)+1);
++
++                /* Read any extra fields */
++                fru_reclist_t *custptr = NULL;
++                fru_reclist_t **custom = &board.cust;
++
++                while (fru_data_ptr[0] != 0xc1)
++                {
++                    out = decode_fru_data_without_free(fru_data_ptr, &data_length);
++                    if(data_length > 0)
++                    {
++                        custptr = add_reclist(custom);
++
++                        custptr->rec = fru_encode_data(strlen((char*)out), out);
++                        custptr->rec->typelen=(custptr->rec->typelen | 0xc0);
++
++                        if (!custptr->rec)
++                        {
++                            log<level::ERR>("Failed to encode custom field. Memory allocation or field length problem.");
++                        }
++                    }
++                    fru_data_ptr = (uint8_t*)(fru_data_ptr+1+(data_length));
++                }
+             }
+             if(fruEntry==IPMI_FRU_PRODUCT_OFFSET) //save (pre) prosuct data and set new value
+             {
+@@ -646,7 +668,7 @@ size_t updateValue_to_FruData(uint8_t* fruData, const size_t dataLen, int update
+                     }
+                     else {
+                         if( data_length != 0 ) { //storge old data
+-                            strncpy((char *)product_area[i].value, (char *)out, data_length+1);
++                            strncpy((char *)product_area[i].value, (char *)out, strlen((char *)out)+1);
+                         }
+                     }
+                     free(out);
+@@ -659,8 +681,29 @@ size_t updateValue_to_FruData(uint8_t* fruData, const size_t dataLen, int update
+                 strncpy((char *)product.pn ,product_area[2].value, strlen(product_area[2].value)+1);
+                 strncpy((char *)product.ver ,product_area[3].value, strlen(product_area[3].value)+1);
+                 strncpy((char *)product.serial ,product_area[4].value, strlen(product_area[4].value)+1);
+-            }
+ 
++                /* Read any extra fields */
++                fru_reclist_t *custptr = NULL;
++                fru_reclist_t **custom = &product.cust;
++
++                while (fru_data_ptr[0] != 0xc1)
++                {
++                    out = decode_fru_data_without_free(fru_data_ptr, &data_length);
++                    if(data_length > 0)
++                    {
++                        custptr = add_reclist(custom);
++
++                        custptr->rec = fru_encode_data(strlen((char*)out), out);
++                        custptr->rec->typelen=(custptr->rec->typelen | 0xc0);
++
++                        if (!custptr->rec)
++                        {
++                            log<level::ERR>("Failed to encode custom field. Memory allocation or field length problem.");
++                        }
++                    }
++                    fru_data_ptr = (uint8_t*)(fru_data_ptr+1+(data_length));
++                }
++            }
+         }
+     }
+ 
+diff --git a/writefrudata.hpp b/writefrudata.hpp
+index 6f8626a..f213856 100644
+--- a/writefrudata.hpp
++++ b/writefrudata.hpp
+@@ -6,6 +6,7 @@
+ 
+ #define SYSTEM_FRU_ID 0x0
+ #define CPUBOARD_FRU_ID 0x1
++#define BMC_FRU_ID 0x2
+ 
+ // IPMI commands for Storage net functions.
+ enum ipmi_netfn_storage_cmds
+@@ -59,6 +60,7 @@ int validateFRUArea(const uint8_t fruid, const char* fruFilename,
+ #define UPDATE_PROD_BASE 10
+ 
+ typedef enum {
++    UPDATE_NOTHING_ONLY_DECODE = -1,
+     UPDATE_BOARD_DATE,
+     UPDATE_BOARD_MFG,
+     UPDATE_BOARD_PRODNAME,

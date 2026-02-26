@@ -1,0 +1,14 @@
+[Unit]
+Description=Read Eeprom
+
+[Service]
+EnvironmentFile=/etc/default/obmc/eeproms/system/motherboard
+# bmc cant connect to sys eeprom now, mask until it works.
+ExecStart=/usr/bin/env phosphor-read-eeprom --eeprom $BMC_SYSFS_PATH --fruid $FRUID_BMC
+SyslogIdentifier=phosphor-read-eeprom
+Type=oneshot
+RemainAfterExit=yes
+
+[Install]
+#WantedBy=multi-user.target
+

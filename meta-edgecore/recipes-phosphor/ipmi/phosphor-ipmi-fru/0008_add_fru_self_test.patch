@@ -1,0 +1,149 @@
+diff --git a/writefrudata.cpp b/writefrudata.cpp
+index fcf9543..bdc9cb1 100644
+--- a/writefrudata.cpp
++++ b/writefrudata.cpp
+@@ -34,6 +34,12 @@ using namespace phosphor::logging;
+ extern const FruMap frus;
+ extern const std::map<Path, InterfaceMap> extras;
+ 
++#define FRU_SELF_TEST_LOG_PATH "/tmp/fru_self_test.log"
++#define INTERNAL_USE_AREA_OF_BMC_FRU_CORRUPTED 0x4
++#define CANNOT_ACCESS_BMC_FRU_DEVICE 0x20
++
++uint8_t fruSelfTestErrorCode = 0x0;
++
+ using FruAreaVector = std::vector<std::unique_ptr<IPMIFruArea>>;
+ 
+ namespace
+@@ -426,6 +432,24 @@ int verifyFruData(const uint8_t* data, const size_t len, bool validateCrc)
+     return EXIT_SUCCESS;
+ }
+ 
++void set_selftest_Error_bitfield(uint8_t error_code)
++{
++    FILE* fruSlfTFp = NULL;
++
++    if((fruSlfTFp = fopen(FRU_SELF_TEST_LOG_PATH, "w+")) == NULL)
++    {
++         log<level::ERR>("Error opening fru_self_test.log!\n");
++    }
++    else
++    {
++        if( !(fprintf(fruSlfTFp, "0x%02x", error_code)) )
++        {
++           log<level::ERR>("Error writing Error Code to fru_self_test.log!\n");
++        }
++        fclose(fruSlfTFp);
++    }
++}
++
+ /**
+  * Checks if a particular FRU area is populated or not.
+  *
+@@ -744,6 +768,7 @@ int ipmiPopulateFruAreas(uint8_t* fruData, const size_t dataLen,
+             // using area len that is at 2 byte off areaOffset
+             log<level::ERR>("FRU file is incomplete",
+                             entry("SIZE=%d", dataLen));
++            set_selftest_Error_bitfield(INTERNAL_USE_AREA_OF_BMC_FRU_CORRUPTED);
+             return rc;
+         }
+         else if (areaOffset)
+@@ -767,6 +792,7 @@ int ipmiPopulateFruAreas(uint8_t* fruData, const size_t dataLen,
+             {
+                 log<level::ERR>("Incomplete FRU file",
+                                 entry("SIZE=%d", dataLen));
++                set_selftest_Error_bitfield(INTERNAL_USE_AREA_OF_BMC_FRU_CORRUPTED);
+                 return rc;
+             }
+ 
+@@ -782,6 +808,7 @@ int ipmiPopulateFruAreas(uint8_t* fruData, const size_t dataLen,
+             {
+                 log<level::ERR>("Err validating FRU area",
+                                 entry("OFFSET=%d", areaOffset));
++                set_selftest_Error_bitfield(INTERNAL_USE_AREA_OF_BMC_FRU_CORRUPTED);
+                 return rc;
+             }
+             else
+@@ -918,6 +945,7 @@ int validateFRUArea(const uint8_t fruid, const char* fruFilename,
+             log<level::ERR>("Unable to open FRU file",
+                             entry("FILE=%s", fruFilename),
+                             entry("ERRNO=%s", std::strerror(errno)));
++            set_selftest_Error_bitfield(CANNOT_ACCESS_BMC_FRU_DEVICE);
+             return cleanupError(fruFilePointer, fruAreaVec);
+         }
+ 
+@@ -927,6 +955,7 @@ int validateFRUArea(const uint8_t fruid, const char* fruFilename,
+             log<level::ERR>("Unable to seek FRU file",
+                             entry("FILE=%s", fruFilename),
+                             entry("ERRNO=%s", std::strerror(errno)));
++            set_selftest_Error_bitfield(CANNOT_ACCESS_BMC_FRU_DEVICE);
+             return cleanupError(fruFilePointer, fruAreaVec);
+         }
+ 
+@@ -940,6 +969,7 @@ int validateFRUArea(const uint8_t fruid, const char* fruFilename,
+             log<level::ERR>("Failed reading FRU data.",
+                             entry("BYTESREAD=%d", bytesRead),
+                             entry("ERRNO=%s", std::strerror(errno)));
++            set_selftest_Error_bitfield(CANNOT_ACCESS_BMC_FRU_DEVICE);
+             return cleanupError(fruFilePointer, fruAreaVec);
+         }
+ 
+@@ -954,6 +984,7 @@ int validateFRUArea(const uint8_t fruid, const char* fruFilename,
+             if (nulen > dataLen) {
+                 log<level::ERR>("Convert TLV to FRU failed",
+                                 entry("sized:%d > %d", nulen, dataLen));
++                set_selftest_Error_bitfield(CANNOT_ACCESS_BMC_FRU_DEVICE);
+                 return cleanupError(fruFilePointer, fruAreaVec);
+             } else {
+                 dataLen = nulen;
+@@ -964,6 +995,7 @@ int validateFRUArea(const uint8_t fruid, const char* fruFilename,
+     rc = ipmiValidateCommonHeader(fruData, dataLen);
+     if (rc < 0)
+     {
++        set_selftest_Error_bitfield(CANNOT_ACCESS_BMC_FRU_DEVICE);
+         return cleanupError(fruFilePointer, fruAreaVec);
+     }
+ 
+@@ -980,6 +1012,7 @@ int validateFRUArea(const uint8_t fruid, const char* fruFilename,
+             /*If failed to get value(from driver), do not need to return,
+               keep old value*/
+             log<level::ERR>("Get hw_version failed from FPGA sysfs: board_ver.");
++            fruSelfTestErrorCode |= INTERNAL_USE_AREA_OF_BMC_FRU_CORRUPTED;
+         } else {
+             /*Update product versiona*/
+             nulen = updateValue_to_FruData(fruData, dataLen, UPDATE_PROD_VERSION, hw_version);
+@@ -993,6 +1026,7 @@ int validateFRUArea(const uint8_t fruid, const char* fruFilename,
+         if (rc < 0) {
+             /*If failed to get value, do not need to return.*/
+             log<level::ERR>("Get hw_version failed from CPU CPLD sysfs: board_ver.");
++            fruSelfTestErrorCode |= INTERNAL_USE_AREA_OF_BMC_FRU_CORRUPTED;
+         } else {
+             /*Update product version*/
+             nulen = updateValue_to_FruData(fruData, dataLen, UPDATE_PROD_VERSION, hw_version);
+@@ -1011,6 +1045,7 @@ int validateFRUArea(const uint8_t fruid, const char* fruFilename,
+     if (rc < 0)
+     {
+         log<level::ERR>("Populating FRU areas failed", entry("FRU=%d", fruid));
++        set_selftest_Error_bitfield(INTERNAL_USE_AREA_OF_BMC_FRU_CORRUPTED);
+         return cleanupError(fruFilePointer, fruAreaVec);
+     }
+     else
+@@ -1040,6 +1075,7 @@ int validateFRUArea(const uint8_t fruid, const char* fruFilename,
+         if (rc < 0)
+         {
+             log<level::ERR>("Error updating inventory.");
++            fruSelfTestErrorCode |= INTERNAL_USE_AREA_OF_BMC_FRU_CORRUPTED;
+         }
+     }
+ 
+@@ -1047,5 +1083,10 @@ int validateFRUArea(const uint8_t fruid, const char* fruFilename,
+     // calling any destructors too.
+     fruAreaVec.clear();
+ 
++    /*error code is not 0, set error-code to selftest.*/
++    if( fruSelfTestErrorCode ) {
++        set_selftest_Error_bitfield(fruSelfTestErrorCode);
++    }
++
+     return rc;
+ }

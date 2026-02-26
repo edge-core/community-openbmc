@@ -1,0 +1,40 @@
+From b57b27032e19d05851c1b7b7ed710f4e009d3c41 Mon Sep 17 00:00:00 2001
+From: Roy Lee <roy_lee@accton.com>
+Date: Thu, 26 Oct 2023 11:37:37 +0800
+Subject: [PATCH] Add picmg_fw_handler
+
+---
+ include/ipmid/api-types.hpp | 6 ++++++
+ meson.build                 | 1 +
+ 2 files changed, 7 insertions(+)
+
+diff --git a/include/ipmid/api-types.hpp b/include/ipmid/api-types.hpp
+index 1113e60f..dfca791c 100644
+--- a/include/ipmid/api-types.hpp
++++ b/include/ipmid/api-types.hpp
+@@ -566,4 +566,10 @@ static inline auto responseUnspecifiedError()
+     return response(ccUnspecifiedError);
+ }
+ 
++constexpr Cc ccPicmg_FwInprogress = 0x80;
++static inline auto responseFwInprogress()
++{
++    return response(ccPicmg_FwInprogress);
++}
++
+ } // namespace ipmi
+diff --git a/meson.build b/meson.build
+index e12bba67..82ae2faa 100644
+--- a/meson.build
++++ b/meson.build
+@@ -224,6 +224,7 @@ libipmi20_src = [
+   'sensordatahandler.cpp',
+   'user_channel/channelcommands.cpp',
+   'oem_ec_handler.cpp',
++  'picmg_fw_handler.cpp',
+   generated_src,
+   transportoem_src,
+   conf_h,
+-- 
+2.25.1
+

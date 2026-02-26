@@ -1,0 +1,58 @@
+#!/bin/bash
+#
+# Copyright 2020-present Accton. All Rights Reserved.
+#
+#
+
+
+print_fru_comp() {
+    if [ -f "/etc/fru_list/dcscm_comp_list" ] &&
+       [ -s "/etc/fru_list/dcscm_comp_list" ]; then
+        cat /etc/fru_list/dcscm_comp_list
+    fi
+
+    if [ -f "/etc/fru_list/cpu_comp_list" ] &&
+       [ -s "/etc/fru_list/cpu_comp_list" ]; then
+        cat /etc/fru_list/cpu_comp_list
+    fi
+
+    if [ -f "/etc/fru_list/mb_comp_list" ] &&
+       [ -s "/etc/fru_list/mb_comp_list" ]; then
+        cat /etc/fru_list/mb_comp_list
+    fi
+
+    if [ -f "/etc/fru_list/psu_comp_list" ] &&
+       [ -s "/etc/fru_list/psu_comp_list" ]; then
+        cat /etc/fru_list/psu_comp_list
+    fi
+
+    if [ -f "/etc/fru_list/psu1_comp_list" ] &&
+       [ -s "/etc/fru_list/psu1_comp_list" ]; then
+        cat /etc/fru_list/psu1_comp_list
+    fi
+
+    if [ -f "/etc/fru_list/psu2_comp_list" ] &&
+       [ -s "/etc/fru_list/psu2_comp_list" ]; then
+        cat /etc/fru_list/psu2_comp_list
+    fi
+
+    if [ -f "/etc/fru_list/psu3_comp_list" ] &&
+       [ -s "/etc/fru_list/psu3_comp_list" ]; then
+        cat /etc/fru_list/psu3_comp_list
+    fi
+
+    if [ -f "/etc/fru_list/psu4_comp_list" ] &&
+       [ -s "/etc/fru_list/psu4_comp_list" ]; then
+        cat /etc/fru_list/psu4_comp_list
+    fi
+
+    if [ -f "/etc/fru_list/ext_comp_list" ] &&
+       [ -s "/etc/fru_list/ext_comp_list" ]; then
+        cat /etc/fru_list/ext_comp_list
+    fi
+
+    if [ -f "/etc/fru_list/ucd_comp_list" ] &&
+       [ -s "/etc/fru_list/ucd_comp_list" ]; then
+        cat /etc/fru_list/ucd_comp_list
+    fi
+}

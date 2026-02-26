@@ -1,0 +1,213 @@
+diff --git a/log_manager.cpp b/log_manager.cpp
+index 23e7bd61..0c4caeea 100644
+--- a/log_manager.cpp
++++ b/log_manager.cpp
+@@ -24,6 +24,7 @@
+ #include <functional>
+ #include <future>
+ #include <iostream>
++#include <sstream>
+ #include <map>
+ #include <set>
+ #include <string>
+@@ -31,6 +32,7 @@
+ #include <vector>
+ 
+ using namespace std::chrono;
++using sdbusplus::exception::SdBusError;
+ extern const std::map<
+     phosphor::logging::metadata::Metadata,
+     std::function<phosphor::logging::metadata::associations::Type>>
+@@ -198,13 +200,32 @@ void Manager::createEntry(std::string errMsg, Entry::Level errLvl,
+                           std::vector<std::string> additionalData,
+                           const FFDCEntries& ffdc)
+ {
++    static bool sel_err_log = false;
++    bool buffFullDelete = isLogFullDeleted();
+     if (!Extensions::disableDefaultLogCaps())
+     {
+-        if (errLvl < Entry::sevLowerLimit)
++        if ((errLvl < Entry::sevLowerLimit) || !buffFullDelete)
+         {
+             if (realErrors.size() >= ERROR_CAP)
+             {
+-                erase(realErrors.front());
++                if( buffFullDelete )
++                {
++                    erase(realErrors.front());
++                    sel_err_log = false;
++                }
++                else
++                {
++                    if( !sel_err_log )
++                    {
++                        logging::log<logging::level::ERR>("Error log full", entry("SIZE=%d", realErrors.size()));
++                        sel_err_log = true;
++                    }
++                    return;
++                }
++            }
++            else
++            {
++                sel_err_log = false;
+             }
+         }
+         else
+@@ -217,7 +238,7 @@ void Manager::createEntry(std::string errMsg, Entry::Level errLvl,
+     }
+ 
+     entryId++;
+-    if (errLvl >= Entry::sevLowerLimit)
++    if ((errLvl >= Entry::sevLowerLimit) && buffFullDelete)
+     {
+         infoErrors.push_back(entryId);
+     }
+@@ -225,6 +246,8 @@ void Manager::createEntry(std::string errMsg, Entry::Level errLvl,
+     {
+         realErrors.push_back(entryId);
+     }
++    updateBufFullPersistend();
++
+     auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(
+                   std::chrono::system_clock::now().time_since_epoch())
+                   .count();
+@@ -255,6 +278,62 @@ void Manager::createEntry(std::string errMsg, Entry::Level errLvl,
+     // Note: No need to close the file descriptors in the FFDC.
+ }
+ 
++Manager::Manager(sdbusplus::bus::bus& bus, const char* objPath) :
++    details::ServerObject<details::ManagerIface>(bus, objPath), busLog(bus),
++    entryId(0), fwVersion(readFWVersion())
++{
++    std::ifstream chkLogBuf(chkLogBufferFullFile);
++    std::string line;
++    if( getline(chkLogBuf, line) ){
++        std::istringstream ss(line);
++        ss >> isLogBufferFull;
++    }
++};
++
++int Manager::updateBufFullPersistend()
++{
++    bool log_buf_full = false;
++    if (realErrors.size() >= ERROR_CAP){
++        log_buf_full = true;
++    }
++    if( isLogBufferFull != log_buf_full ){
++        isLogBufferFull = log_buf_full;
++        std::ofstream bufOvFlowfile(chkLogBufferFullFile, std::ios::out);
++        if (bufOvFlowfile.is_open())
++        {
++            bufOvFlowfile << log_buf_full;
++            bufOvFlowfile.close();
++            return 1;
++        }
++    }
++    return 0;
++}
++
++bool Manager::isLogFullDeleted()
++{
++    std::variant<bool> property;
++
++    auto method = this->busLog.new_method_call(
++        "xyz.openbmc_project.Settings","/xyz/openbmc_project/logging/full_delete",
++        "org.freedesktop.DBus.Properties", "Get");
++
++    method.append("xyz.openbmc_project.Object.Enable", "Enabled");
++
++    try
++    {
++        auto reply = this->busLog.call(method);
++        reply.read(property);
++    }
++    catch (const SdBusError& e)
++    {
++        log<level::ERR>("Error reading QuiesceOnHwError property",
++        entry("ERROR=%s", e.what()));
++        throw;
++    }
++
++    return std::get<bool>(property);
++}
++
+ bool Manager::isQuiesceOnErrorEnabled()
+ {
+     // When running under tests, the Logging.Settings service will not be
+@@ -524,7 +603,7 @@ void Manager::erase(uint32_t entryId)
+                 ids.erase(it);
+             }
+         };
+-        if (entryFound->second->severity() >= Entry::sevLowerLimit)
++        if ((entryFound->second->severity() >= Entry::sevLowerLimit) && isLogFullDeleted())
+         {
+             removeId(infoErrors, entryId);
+         }
+@@ -536,6 +615,7 @@ void Manager::erase(uint32_t entryId)
+ 
+         checkAndRemoveBlockingError(entryId);
+ 
++        updateBufFullPersistend();
+         for (auto& remove : Extensions::getDeleteFunctions())
+         {
+             try
+@@ -580,7 +660,7 @@ void Manager::restore()
+             if (sanity(static_cast<uint32_t>(idNum), e->id()))
+             {
+                 e->path(file.path(), true);
+-                if (e->severity() >= Entry::sevLowerLimit)
++                if ((e->severity() >= Entry::sevLowerLimit) && isLogFullDeleted())
+                 {
+                     infoErrors.push_back(idNum);
+                 }
+@@ -605,6 +685,7 @@ void Manager::restore()
+     {
+         entryId = entries.rbegin()->first;
+     }
++    updateBufFullPersistend();
+ }
+ 
+ std::string Manager::readFWVersion()
+diff --git a/log_manager.hpp b/log_manager.hpp
+index 275530e6..4cf035eb 100644
+--- a/log_manager.hpp
++++ b/log_manager.hpp
+@@ -38,6 +38,7 @@ constexpr size_t ffdcFormatPos = 0;
+ constexpr size_t ffdcSubtypePos = 1;
+ constexpr size_t ffdcVersionPos = 2;
+ constexpr size_t ffdcFDPos = 3;
++constexpr auto chkLogBufferFullFile = "/run/initramfs/rw/cow/edgecore/selLogFull";
+ 
+ using FFDCEntry = std::tuple<CreateIface::FFDCFormat, uint8_t, uint8_t,
+                              sdbusplus::message::unix_fd>;
+@@ -66,10 +67,7 @@ class Manager : public details::ServerObject<details::ManagerIface>
+      *  @param[in] bus - Bus to attach to.
+      *  @param[in] path - Path to attach at.
+      */
+-    Manager(sdbusplus::bus_t& bus, const char* objPath) :
+-        details::ServerObject<details::ManagerIface>(bus, objPath), busLog(bus),
+-        entryId(0), fwVersion(readFWVersion()){};
+-
++    Manager(sdbusplus::bus::bus& bus, const char* objPath);
+     /*
+      * @fn commit()
+      * @brief sd_bus Commit method implementation callback.
+@@ -207,6 +205,9 @@ class Manager : public details::ServerObject<details::ManagerIface>
+         const std::map<std::string, std::string>& additionalData,
+         const FFDCEntries& ffdc);
+ 
++    bool isLogBufferFull;
++    bool isLogFullDeleted();
++
+     /** @brief Common wrapper for creating an Entry object
+      *
+      * @return true if quiesce on error setting is enabled, false otherwise
+@@ -233,6 +234,8 @@ class Manager : public details::ServerObject<details::ManagerIface>
+      */
+     void checkAndRemoveBlockingError(uint32_t entryId);
+ 
++    int updateBufFullPersistend();
++
+     /** @brief Persistent map of Entry dbus objects and their ID */
+     std::map<uint32_t, std::unique_ptr<Entry>> entries;
+ 

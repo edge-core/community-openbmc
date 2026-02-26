@@ -1,0 +1,8 @@
+[Unit]
+Description=Edgecore Hard Reset Host%i
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/bin/sh -c "ec_wdt_host_action.sh hard_reset"
+SyslogIdentifier=wdt-host-hard_reset%i

@@ -1,0 +1,71 @@
+ONIE updater
+We can use this recipe to generate a BMC FW updtaer that can be ran in the ONIE.
+
+===================================================================
+[Method 1]: use bitbake
+Step 1: please finish your build procedure
+bitbake obmc-phosphor-image
+
+Step 2: check the image is already exist
+For example:
+(ec-2.9.0-dev)$ ls tmp/deploy/images/as9926-24db/obmc-phosphor-image-as9926-24db.static.mtd.tar -al
+lrwxrwxrwx 2 ubuntu ubuntu 61 Jul 20 16:27 tmp/deploy/images/as9926-24db/obmc-phosphor-image-as9926-24db.static.mtd.tar -> obmc-phosphor-image-as9926-24db-20210720082331.static.mtd.tar
+
+
+Step 3: execute bitbake command to generate a BMC FW updater
+(ec-2.9.0-dev)$ bitbake onie-updater -c ecupdater
+
+Step 4: check the output image
+For example: We use BMC image version 0.2.2 to generate a FW updater.
+(ec-2.9.0-dev)$ ls tmp/deploy/images/as9926-24db/*.updater -al
+lrwxrwxrwx 2 ubuntu ubuntu 25989624 Jul 21 11:43 tmp/deploy/images/as9926-24db/obmc-phosphor-image-as9926-24db.static.mtd.tar_01.00.00h.updater
+
+Debug: 
+If you have any problem during generating the updater, you can check the log file.
+For example:
+(ec-2.9.0-dev)$ vim tmp/work/armv7ahf-vfpv4d16-openbmc-linux-gnueabi/onie-updater/1-r0/temp/log.do_ecupdater
+DEBUG: Executing shell function do_ecupdater
+The machine is as9926-24db
+version=1.0.0
+Creating updater: obmc-phosphor-image-as9926-24db.static.mtd.tar_01.00.00h.updater...
+Building self-extracting install image .Creating tmp folder: /home2/michael_shih/OpenBmc/Openbmc_gitlab_290_dev_1/build/tmp/work/armv7ahf-vfpv4d16-openbmc-linux-gnueabi/onie-updater/1-r0/tmp...
+........ Done!!
+sha1 = eda9df065cbaac64c98a294f8ffc5463b8e19a13
+Success: obmc-phosphor-image-as9926-24db.static.mtd.tar_01.00.00h.updater image is ready in /home2/michael_shih/OpenBmc/Openbmc_gitlab_290_dev_1/build/tmp/work/armv7ahf-vfpv4d16-openbmc-linux-gnueabi/onie-updater/1-r0/output:
+-rw-r--r-- 1 michael_shih users 25989624 Jul 21 03:43 /home2/michael_shih/OpenBmc/Openbmc_gitlab_290_dev_1/build/tmp/work/armv7ahf-vfpv4d16-openbmc-linux-gnueabi/onie-updater/1-r0/output/obmc-phosphor-image-as9926-24db.static.mtd.tar_01.00.00h.updater
+image_arch=x86_64
+image_machine=accton_as9926_24db
+image_machine_rev=0
+image_version=01.00.00h
+bmc_firmware_file=obmc-phosphor-image-as9926-24db.static.mtd.tar
+DEBUG: Shell function do_ecupdater finished
+
+===================================================================
+[Method 2]: Manual operation
+Step 1: copy the recipe into your {work-dir}
+For example: {work-dir} = build_env/updater_test
+ubuntu@ip-10-5-1-235:~/build_env/updater_test$ cp -rf ../openbmc/meta-edgecore/recipes-phosphor/onie_updater/ .
+ubuntu@ip-10-5-1-235:~/build_env/updater_test$ ls
+onie_updater
+ubuntu@ip-10-5-1-235:~/build_env/updater_test$ ls onie_updater/
+files  onie-updater.bb  README
+
+Step 2: enter folder files/
+
+Step 3: create folder input/
+For example:
+ubuntu@ip-10-5-1-235:~/build_env/updater_test/onie_updater/files$ mkdir input
+
+Step 4: put you BMC image into folder input/
+For example:
+ubuntu@ip-10-5-1-235:~/build_env/updater_test/onie_updater/files/input$ ls
+obmc-phosphor-image-as9926-24db.static.mtd.tar
+
+Step 5: execute shell script to generate a BMC FW updater
+For example:
+ubuntu@ip-10-5-1-235:~/build_env/updater_test/onie_updater/files$ ./build_bmc_updater as9926_24db . obmc-phosphor-image-as9926-24db.static.mtd.tar
+
+Note:
+The first argument: ONIE's machine name. It uses _ ,NOT -.
+The second argument: execution folder. Just use current folder "." .
+The third argument: BMC image name in the folder input/.

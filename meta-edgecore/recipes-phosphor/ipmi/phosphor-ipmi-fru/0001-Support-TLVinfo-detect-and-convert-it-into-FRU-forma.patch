@@ -1,0 +1,1895 @@
+From 0037758c77c9d6b643222e5f23c29ab6778e3a13 Mon Sep 17 00:00:00 2001
+From: roylee123 <roy_lee@accton.com>
+Date: Wed, 19 Feb 2020 14:55:20 +0800
+Subject: [PATCH] Support TLVinfo detect and convert it into FRU format.
+ Signed-off-by: roylee123 <roy_lee@accton.com>
+
+---
+ Makefile.am      |   6 +-
+ crc32.c          | 104 +++++++
+ frug.c           | 882 +++++++++++++++++++++++++++++++++++++++++++++++++++++++
+ frug.h           | 243 +++++++++++++++
+ smbios.h         |  48 +++
+ tlv.cpp          | 429 +++++++++++++++++++++++++++
+ tlv.hpp          |  78 +++++
+ writefrudata.cpp |  14 +
+ 8 files changed, 1803 insertions(+), 1 deletion(-)
+ create mode 100644 crc32.c
+ create mode 100644 frug.c
+ create mode 100644 frug.h
+ create mode 100644 smbios.h
+ create mode 100644 tlv.cpp
+ create mode 100644 tlv.hpp
+
+diff --git a/Makefile.am b/Makefile.am
+index 2288a3b..39425bb 100644
+--- a/Makefile.am
++++ b/Makefile.am
+@@ -17,7 +17,11 @@ libwritefrudata_la_SOURCES = frup.cpp \
+ 	fru-gen.cpp \
+ 	fru_area.cpp \
+ 	writefrudata.cpp \
+-	extra-properties-gen.cpp
++	extra-properties-gen.cpp \
++	tlv.cpp \
++	crc32.c \
++	frug.c
++
+ libwritefrudata_la_LDFLAGS = $(SYSTEMD_LIBS) \
+ 	$(SDBUSPLUS_LIBS) \
+ 	$(PHOSPHOR_LOGGING_LIBS) \
+diff --git a/crc32.c b/crc32.c
+new file mode 100644
+index 0000000..72d980a
+--- /dev/null
++++ b/crc32.c
+@@ -0,0 +1,104 @@
++/*
++ *  COPYRIGHT (C) 1986 Gary S. Brown.  You may use this program, or
++ *  code or tables extracted from it, as desired without restriction.
++ *
++ *  First, the polynomial itself and its table of feedback terms.  The
++ *  polynomial is
++ *  X^32+X^26+X^23+X^22+X^16+X^12+X^11+X^10+X^8+X^7+X^5+X^4+X^2+X^1+X^0
++ *
++ *  Note that we take it "backwards" and put the highest-order term in
++ *  the lowest-order bit.  The X^32 term is "implied"; the LSB is the
++ *  X^31 term, etc.  The X^0 term (usually shown as "+1") results in
++ *  the MSB being 1
++ *
++ *  Note that the usual hardware shift register implementation, which
++ *  is what we're using (we're merely optimizing it by doing eight-bit
++ *  chunks at a time) shifts bits into the lowest-order term.  In our
++ *  implementation, that means shifting towards the right.  Why do we
++ *  do it this way?  Because the calculated CRC must be transmitted in
++ *  order from highest-order term to lowest-order term.  UARTs transmit
++ *  characters in order from LSB to MSB.  By storing the CRC this way
++ *  we hand it to the UART in the order low-byte to high-byte; the UART
++ *  sends each low-bit to hight-bit; and the result is transmission bit
++ *  by bit from highest- to lowest-order term without requiring any bit
++ *  shuffling on our part.  Reception works similarly
++ *
++ *  The feedback terms table consists of 256, 32-bit entries.  Notes
++ *
++ *      The table can be generated at runtime if desired; code to do so
++ *      is shown later.  It might not be obvious, but the feedback
++ *      terms simply represent the results of eight shift/xor opera
++ *      tions for all combinations of data and CRC register values
++ *
++ *      The values must be right-shifted by eight bits by the "updcrc
++ *      logic; the shift must be unsigned (bring in zeroes).  On some
++ *      hardware you could probably optimize the shift in assembler by
++ *      using byte-swap instructions
++ *      polynomial $edb88320
++ *
++ *
++ * CRC32 code derived from work by Gary S. Brown.
++ */
++
++#include <stdint.h>
++
++static uint32_t crc32_tab[] = {
++    0x00000000, 0x77073096, 0xee0e612c, 0x990951ba, 0x076dc419, 0x706af48f,
++    0xe963a535, 0x9e6495a3, 0x0edb8832, 0x79dcb8a4, 0xe0d5e91e, 0x97d2d988,
++    0x09b64c2b, 0x7eb17cbd, 0xe7b82d07, 0x90bf1d91, 0x1db71064, 0x6ab020f2,
++    0xf3b97148, 0x84be41de, 0x1adad47d, 0x6ddde4eb, 0xf4d4b551, 0x83d385c7,
++    0x136c9856, 0x646ba8c0, 0xfd62f97a, 0x8a65c9ec, 0x14015c4f, 0x63066cd9,
++    0xfa0f3d63, 0x8d080df5, 0x3b6e20c8, 0x4c69105e, 0xd56041e4, 0xa2677172,
++    0x3c03e4d1, 0x4b04d447, 0xd20d85fd, 0xa50ab56b, 0x35b5a8fa, 0x42b2986c,
++    0xdbbbc9d6, 0xacbcf940, 0x32d86ce3, 0x45df5c75, 0xdcd60dcf, 0xabd13d59,
++    0x26d930ac, 0x51de003a, 0xc8d75180, 0xbfd06116, 0x21b4f4b5, 0x56b3c423,
++    0xcfba9599, 0xb8bda50f, 0x2802b89e, 0x5f058808, 0xc60cd9b2, 0xb10be924,
++    0x2f6f7c87, 0x58684c11, 0xc1611dab, 0xb6662d3d, 0x76dc4190, 0x01db7106,
++    0x98d220bc, 0xefd5102a, 0x71b18589, 0x06b6b51f, 0x9fbfe4a5, 0xe8b8d433,
++    0x7807c9a2, 0x0f00f934, 0x9609a88e, 0xe10e9818, 0x7f6a0dbb, 0x086d3d2d,
++    0x91646c97, 0xe6635c01, 0x6b6b51f4, 0x1c6c6162, 0x856530d8, 0xf262004e,
++    0x6c0695ed, 0x1b01a57b, 0x8208f4c1, 0xf50fc457, 0x65b0d9c6, 0x12b7e950,
++    0x8bbeb8ea, 0xfcb9887c, 0x62dd1ddf, 0x15da2d49, 0x8cd37cf3, 0xfbd44c65,
++    0x4db26158, 0x3ab551ce, 0xa3bc0074, 0xd4bb30e2, 0x4adfa541, 0x3dd895d7,
++    0xa4d1c46d, 0xd3d6f4fb, 0x4369e96a, 0x346ed9fc, 0xad678846, 0xda60b8d0,
++    0x44042d73, 0x33031de5, 0xaa0a4c5f, 0xdd0d7cc9, 0x5005713c, 0x270241aa,
++    0xbe0b1010, 0xc90c2086, 0x5768b525, 0x206f85b3, 0xb966d409, 0xce61e49f,
++    0x5edef90e, 0x29d9c998, 0xb0d09822, 0xc7d7a8b4, 0x59b33d17, 0x2eb40d81,
++    0xb7bd5c3b, 0xc0ba6cad, 0xedb88320, 0x9abfb3b6, 0x03b6e20c, 0x74b1d29a,
++    0xead54739, 0x9dd277af, 0x04db2615, 0x73dc1683, 0xe3630b12, 0x94643b84,
++    0x0d6d6a3e, 0x7a6a5aa8, 0xe40ecf0b, 0x9309ff9d, 0x0a00ae27, 0x7d079eb1,
++    0xf00f9344, 0x8708a3d2, 0x1e01f268, 0x6906c2fe, 0xf762575d, 0x806567cb,
++    0x196c3671, 0x6e6b06e7, 0xfed41b76, 0x89d32be0, 0x10da7a5a, 0x67dd4acc,
++    0xf9b9df6f, 0x8ebeeff9, 0x17b7be43, 0x60b08ed5, 0xd6d6a3e8, 0xa1d1937e,
++    0x38d8c2c4, 0x4fdff252, 0xd1bb67f1, 0xa6bc5767, 0x3fb506dd, 0x48b2364b,
++    0xd80d2bda, 0xaf0a1b4c, 0x36034af6, 0x41047a60, 0xdf60efc3, 0xa867df55,
++    0x316e8eef, 0x4669be79, 0xcb61b38c, 0xbc66831a, 0x256fd2a0, 0x5268e236,
++    0xcc0c7795, 0xbb0b4703, 0x220216b9, 0x5505262f, 0xc5ba3bbe, 0xb2bd0b28,
++    0x2bb45a92, 0x5cb36a04, 0xc2d7ffa7, 0xb5d0cf31, 0x2cd99e8b, 0x5bdeae1d,
++    0x9b64c2b0, 0xec63f226, 0x756aa39c, 0x026d930a, 0x9c0906a9, 0xeb0e363f,
++    0x72076785, 0x05005713, 0x95bf4a82, 0xe2b87a14, 0x7bb12bae, 0x0cb61b38,
++    0x92d28e9b, 0xe5d5be0d, 0x7cdcefb7, 0x0bdbdf21, 0x86d3d2d4, 0xf1d4e242,
++    0x68ddb3f8, 0x1fda836e, 0x81be16cd, 0xf6b9265b, 0x6fb077e1, 0x18b74777,
++    0x88085ae6, 0xff0f6a70, 0x66063bca, 0x11010b5c, 0x8f659eff, 0xf862ae69,
++    0x616bffd3, 0x166ccf45, 0xa00ae278, 0xd70dd2ee, 0x4e048354, 0x3903b3c2,
++    0xa7672661, 0xd06016f7, 0x4969474d, 0x3e6e77db, 0xaed16a4a, 0xd9d65adc,
++    0x40df0b66, 0x37d83bf0, 0xa9bcae53, 0xdebb9ec5, 0x47b2cf7f, 0x30b5ffe9,
++    0xbdbdf21c, 0xcabac28a, 0x53b39330, 0x24b4a3a6, 0xbad03605, 0xcdd70693,
++    0x54de5729, 0x23d967bf, 0xb3667a2e, 0xc4614ab8, 0x5d681b02, 0x2a6f2b94,
++    0xb40bbe37, 0xc30c8ea1, 0x5a05df1b, 0x2d02ef8d
++};
++
++uint32_t
++tlv_crc32(uint32_t crc, const void *buf, int size)
++{
++    const uint8_t *p;
++
++    p = buf;
++    crc = crc ^ ~0U;
++
++    while (size--)
++        crc = crc32_tab[(crc ^ *p++) & 0xFF] ^ (crc >> 8);
++
++    return crc ^ ~0U;
++}
++
+diff --git a/frug.c b/frug.c
+new file mode 100644
+index 0000000..b2eb323
+--- /dev/null
++++ b/frug.c
+@@ -0,0 +1,882 @@
++/** @file
++ *  @brief FRU information encoding functions
++ */
++
++#include "frug.h"
++#include "smbios.h"
++#include <stdio.h>
++#include <stdint.h>
++#include <ctype.h>
++#include <string.h>
++#include <stdlib.h>
++#include <stddef.h>
++#include <time.h>
++#include <sys/types.h>
++#include <sys/stat.h>
++#include <fcntl.h>
++#include <unistd.h>
++#include <errno.h>
++
++#ifdef __STANDALONE__
++#include <stdio.h>
++#endif
++
++#ifdef DEBUG
++#undef DEBUG
++#include <stdio.h>
++#define DEBUG(f, args...) do { printf("%s:%d: ", __func__, __LINE__); printf(f,##args); } while(0)
++#else
++#define DEBUG(f, args...) if(0) do { printf("%s:%d: ", __func__, __LINE__); printf(f,##args); } while(0)
++#endif
++
++/**
++ * Strip trailing spaces
++ */
++static inline void cut_tail(char *s)
++{
++    int i;
++    for(i = strlen(s) - 1; i >= 0 && ' ' == s[i]; i--) s[i] = 0;
++}
++
++/** Copy a FRU area field to a buffer and return the field's size */
++static inline uint8_t fru_field_copy(void *dest, const fru_field_t *fieldp)
++{
++    memcpy(dest, (void *)fieldp, FRU_FIELDSIZE(fieldp->typelen));
++    return FRU_FIELDSIZE(fieldp->typelen);
++}
++
++/**
++ * Detect the most suitable encoding for the string and calculate the length as well
++ *
++ * @returns A FRU field type/length byte, as per IPMI FRU Storage Definition, if everything was ok, or an error code.
++ * @retval FRU_FIELD_EMPTY The \a data argument was NULL
++ * @retval FRU_FIELD_TERMINATOR The data exceeded the maximum length (63 bytes)
++ *
++ */
++static
++uint8_t fru_get_typelen(int len,             /**< [in] Length of the data or LEN_AUTO for pure text zero-terminated data */
++                        const uint8_t *data) /**< [in] The input data */
++{
++    uint8_t typelen = len;
++    int i;
++
++    if (!data)
++        return FRU_FIELD_EMPTY;
++
++    if (!len) {
++        len = strlen((char*)data);
++        if (!len) {
++            return FRU_FIELD_EMPTY;
++        }
++    }
++
++    // If the data exceeds the maximum length, return a terminator
++    if (len > FRU_FIELDDATALEN(len)) {
++        DEBUG("Data exceeds maximum length\n");
++        return FRU_FIELD_TERMINATOR;
++    }
++
++    if (typelen) {
++        // They gave us a non-zero length. The data must be binary. Trust 'em and don't try to optimize.
++        DEBUG("Binary data due to non-zero length\n");
++        return FRU_TYPELEN(BINARY, len);
++    }
++
++    // As we reach this point, we know the data must be text.
++    // We will try to find the encoding that suits best.
++
++#if BSS
++    typelen = FRU_TYPELEN(BCDPLUS, (len + 1) / 2); // By default - the most range-restricted text type
++    DEBUG("Assuming BCD plus data...\n");
++#else
++    typelen = FRU_TYPELEN(TEXT, len);
++    DEBUG("Assuming ASCII 8bit data...\n");
++#endif
++
++    // Go through the data and expand charset as needed
++    for (i = 0; i < len; i++) {
++        if (data[i] < ' ') {
++            // They lied! The data is binary!
++            // That's the widest range type.
++            // There is no use in checking any further.
++            DEBUG("[%#02x] Binary data!\n", data[i]);
++            typelen = FRU_TYPELEN(BINARY, len);
++            break;
++        }
++#if BSS
++        if (typelen < FRU_MAKETYPE(TEXT) && data[i] > '_') { // Do not reduce the range
++            // The data doesn't fit into 6-bit ASCII, expand to simple text.
++            DEBUG("[%c] Data is simple text!\n", data[i]);
++            typelen = FRU_TYPELEN(TEXT, len);
++            break;;
++        }
++
++        if (typelen < FRU_MAKETYPE(ASCII_6BIT) && // Do not reduce the range
++                !isdigit(data[i]) && data[i] != ' ' && data[i] != '-' && data[i] != '.')
++        {
++            // The data doesn't fit into BCD plus, expand to
++            DEBUG("[%c] Data is 6-bit ASCII!\n", data[i]);
++            typelen = FRU_TYPELEN(ASCII_6BIT, FRU_6BIT_LENGTH(len));
++        }
++        a
++#endif
++    }
++
++    return typelen;
++}
++
++/**
++ * Allocate a buffer and encode the input string into it as 6-bit ASCII
++ *
++ * @returns pointer to the newly allocated field buffer if allocation and encoding were successful
++ * @returns NULL if there was an error, sets errno accordingly (man malloc)
++ */
++static fru_field_t *fru_encode_6bit(const unsigned char *s /**< [in] Input string */)
++{
++    int len = strlen((char*)s);
++    int len6bit = FRU_6BIT_LENGTH(len);
++    int i, i6;
++    fru_field_t *out = NULL;
++
++    if (len6bit > FRU_FIELDDATALEN(len6bit) ||
++            !(out = malloc(sizeof(fru_field_t) + len6bit + 1))) // One byte for null-byte
++    {
++        return out;
++    }
++
++    memset(out->data, 0, len6bit + 1);
++
++    out->typelen = FRU_TYPELEN(ASCII_6BIT, len6bit);
++
++    for (i = 0, i6 = 0; i < len && i6 < len6bit; i++) {
++        int base = i / 4; // Four original bytes get encoded into three 6-bit-packed ones
++        int byte = i % 4;
++        char c = (s[i] - ' ') & 0x3F; // Space is zero, maximum is 0x3F (6 significant bits)
++
++        DEBUG("%d:%d:%d = %c -> %02hhX\n", base, byte, i6, s[i], c);
++        switch(byte) {
++        case 0:
++            out->data[i6] = c;
++            break;
++        case 1:
++            out->data[i6] |= (c & 0x03) << 6; // Lower 2 bits go high into byte 0
++            out->data[++i6] = c >> 2;         // Higher (4) bits go low into byte 1
++            break;
++        case 2:
++            out->data[i6++] |= c << 4;    // Lower 4 bits go high into byte 1
++            out->data[i6] = c >> 4;       // Higher 2 bits go low into byte 2
++            break;
++        case 3:
++            out->data[i6++] |= c << 2;  // The whole 6-bit char goes high into byte 3
++            break;
++        }
++    }
++
++    return out;
++}
++
++
++/**
++ * Allocate a buffer and encode that data as per FRU specification
++ */
++fru_field_t * fru_encode_data(int len, const uint8_t *data)
++{
++    int typelen;
++    fru_field_t *out;
++
++    typelen = fru_get_typelen(len, data);
++    if (FRU_FIELD_TERMINATOR == typelen)
++        return NULL; // Can't encode this data
++
++    if (FRU_ISTYPE(typelen, ASCII_6BIT)) {
++        out = fru_encode_6bit(data);
++    }
++    else {
++        if (!(out = malloc(FRU_FIELDSIZE(typelen) + 1))) // Plus 1 byte for null-terminator
++            return NULL;
++
++        out->typelen = typelen;
++        if (FRU_ISTYPE(typelen, BCDPLUS)) {
++            int i;
++            uint8_t c[2] = {0};
++
++            /* Copy the data and pack it as BCD */
++            for (i = 0; i < 2 * FRU_FIELDDATALEN(typelen); i++) {
++                switch(data[i]) {
++                case 0: // The null-terminator encountered earlier than end of BCD field, encode as space
++                case ' ':
++                    c[i % 2] = 0xA;
++                    break;
++                case '-':
++                    c[i % 2] = 0xB;
++                    break;
++                case '.':
++                    c[i % 2] = 0xC;
++                    break;
++                default: // Digits
++                    c[i % 2] = data[i] - '0';
++                }
++                out->data[i / 2] = c[0] << 4 | c[1];
++            }
++        }
++        else {
++            memcpy(out->data, data, FRU_FIELDDATALEN(typelen));
++        }
++        out->data[FRU_FIELDDATALEN(typelen)] = 0; // Terminate the string (for safety)
++    }
++
++    return out;
++}
++
++#ifdef __STANDALONE__
++/**
++ * Allocate a buffer and decode a 6-bit ASCII string from it
++ */
++static unsigned char *fru_decode_6bit(const fru_field_t *field)
++{
++    unsigned char *out = NULL;
++    const unsigned char *s6;
++    int len, len6bit;
++    int i, i6;
++
++    if (!field) return out;
++
++    len6bit = FRU_FIELDDATALEN(field->typelen);
++    s6 = field->data;
++
++    len = FRU_6BIT_FULLLENGTH(len6bit);
++    if (!(out = malloc(len + 1))) {
++        return out;
++    }
++    DEBUG("Allocated a destination buffer at %p\n", out);
++    memset(out, 0, len + 1);
++
++    i6 = 0;
++    for(i = 0; i6 <= len6bit && i < len && s6[i6]; i++) {
++        int base = i / 4;
++        int byte = i % 4;
++
++        DEBUG("%d:%d:%d = ", base, byte, i6);
++
++        switch(byte) {
++        case 0:
++            DEBUG("%02hhX ", s6[i6]);
++            out[i] = s6[i6] & 0x3F;
++            break;
++        case 1:
++            DEBUG("%02hhX %02hhX ", s6[i6], s6[i6 + 1]);
++            out[i] = (s6[i6] >> 6) | (s6[i6+1] << 2);
++            ++i6;
++            break;
++        case 2:
++            DEBUG("%02hhX %02hhX ", s6[i6], s6[i6 + 1]);
++            out[i] = (s6[i6] >> 4) | (s6[i6+1] << 4);
++            ++i6;
++            break;
++        case 3:
++            DEBUG("%02hhX ", s6[i6]);
++            out[i] = s6[i6++] >> 2;
++            break;
++        }
++        out[i] &= 0x3F;
++        out[i] += ' ';
++        DEBUG("-> %02hhx %c\n", out[i], out[i]);
++    }
++
++    // Strip trailing spaces that could emerge when decoding a
++    // string that was a byte shorter than a multiple of 4.
++    cut_tail((char*)out);
++
++    return out;
++}
++
++
++/**
++ * Allocate a buffer and decode the data from it.
++ *
++ * For binary data use FRU_FIELDDATALEN(field->typelen) to find
++ * out the size of the returned buffer.
++ */
++static
++unsigned char * fru_decode_data(const fru_field_t *field)
++{
++    unsigned char * out;
++
++    if (!field) return NULL;
++
++    if (FRU_ISTYPE(field->typelen, ASCII_6BIT)) {
++        out = fru_decode_6bit(field);
++    }
++    else {
++        out = malloc(FRU_FIELDDATALEN(field->typelen) + 1);
++        if (!out) return NULL;
++
++        if (FRU_ISTYPE(field->typelen, BCDPLUS)) {
++            int i;
++            uint8_t c;
++            /* Copy the data and pack it as BCD */
++            for (i = 0; i < 2 * FRU_FIELDDATALEN(field->typelen); i++) {
++                c = (field->data[i / 2] >> ((i % 2) ? 0 : 4)) & 0x0F;
++                switch(c) {
++                case 0xA:
++                    out[i] = ' ';
++                    break;
++                case 0xB:
++                    out[i] = '-';
++                    break;
++                case 0xC:
++                    out[i] = '.';
++                    break;
++                default: // Digits
++                    out[i] = c + '0';
++                }
++            }
++            out[2 * FRU_FIELDDATALEN(field->typelen)] = 0; // Terminate the string
++            // Strip trailing spaces that may have emerged when a string of odd
++            // length was BCD-encoded.
++            cut_tail((char*)out);
++        }
++        else {
++            memcpy(out, field->data, FRU_FIELDDATALEN(field->typelen));
++            out[FRU_FIELDDATALEN(field->typelen)] = 0; // Terminate the string
++        }
++    }
++
++    return out;
++}
++#endif /*#ifdef __STANDALONE__*/
++#if 0
++struct timeval {
++    time_t      tv_sec;     /* seconds */
++    suseconds_t tv_usec;    /* microseconds */
++};
++
++struct timezone {
++    int tz_minuteswest;     /* minutes west of Greenwich */
++    int tz_dsttime;         /* type of DST correction */
++};
++
++gettimeofday time
++#endif
++
++/**
++ * Calculate zero checksum for command header and FRU areas
++ */
++static
++uint8_t calc_checksum(void *blk, size_t blk_bytes)
++{
++    if (!blk || blk_bytes == 0) {
++        printf("Null pointer or zero buffer length\n");
++        exit(1);
++    }
++
++    uint8_t *data = (uint8_t *)blk;
++    uint8_t checksum = 0;
++
++    for(int i = 0; i < blk_bytes; i++) {
++        checksum += data[i];
++    }
++
++    return (uint8_t)( -(int8_t)checksum);
++}
++
++/**
++ * Calculate an area checksum
++ *
++ * Calculation includes the checksum byte itself.
++ * For freshly prepared area this method returns a checksum to be stored in the last byte.
++ * For a pre-existing area this method returns zero if checksum is ok or non-zero otherwise.
++ *
++ */
++uint8_t fru_area_checksum(fru_info_area_t *area)
++{
++    return calc_checksum(area, (area->blocks * FRU_BLOCK_SZ));
++}
++
++/**
++ * Allocate and build a FRU Information Area block of any type.
++ *
++ * The function will allocate a buffer of size that is a muliple of 8 bytes
++ * and is big enough to accomodate the standard area header corresponding to the
++ * requested area type, as well as all the supplied data fields, the require padding,
++ * and a checksum byte.
++ *
++ * The data fields will be taken as is and should be supplied pre-encoded in
++ * the standard FRU field format.
++ *
++ * It is safe to free (deallocate) the fields supplied to this function
++ * immediately after the call as all the data is copied to the new buffer.
++ *
++ * Don't forget to free() the returned buffer when you don't need it anymore.
++ *
++ * @returns fru_info_area_t *area A newly allocated buffer containing the created area
++ *
++ */
++static
++fru_info_area_t *fru_create_info_area(fru_area_type_t atype,    ///< [in] Area type (FRU_[CHASSIS|BOARD|PRODUCT]_INFO)
++                                      uint8_t langtype,         ///< [in] Language code for areas that use it (board, product) or Chassis Type for chassis info area
++                                      const struct timeval *tv, ///< [in] Manufacturing time since the Epoch (1970/01/01 00:00:00 +0000 UTC) for areas that use it (board)
++                                      fru_reclist_t *fields,   ///< [in] Single-linked list of data fields
++                                      size_t nstrings,         ///< [in] Number of strings for mandatory fields
++                                      const unsigned char *strings[]) ///<[in] Array of strings for mandatory fields
++{
++    //int i = 0;
++    int field_count;
++    //int typelen;
++    int padding_size;
++    fru_board_area_t header = { // Allocate the biggest possible header
++        .ver = FRU_VER_1,
++    };
++    int headerlen = FRU_INFO_AREA_HEADER_SZ; // Assume a smallest possible header for a generic info area
++    void *out = NULL;
++    uint8_t *outp;
++    fru_reclist_t *field = fields;
++    int totalsize = 2; // A generic info area has a custom fields terminator and a checksum
++
++    if (!FRU_AREA_IS_GENERIC(atype)) {
++        errno = EINVAL; // This function doesn't support multirecord or internal use areas
++        goto err;
++    }
++
++    header.langtype = langtype;
++
++    if (FRU_AREA_HAS_DATE(atype)) {
++        uint32_t fru_time;
++        struct tm tm_1996 = {
++            .tm_year = 96,
++            .tm_mon = 0,
++            .tm_mday = 1
++        };
++        const struct timeval tv_unspecified = { 0 };
++        struct timeval tv_1996 = { 0 };
++
++        if (!tv) {
++            errno = EFAULT;
++            goto err;
++        }
++
++        /*
++         * It's assumed here that UNIX time 0 (Jan 1st of 1970)
++         * can never actually happen in a FRU file in 2018.
++         */
++        size_t sz = sizeof(tv);
++        if (!memcmp(&tv_unspecified, tv, sz)) {
++            printf("Using FRU_DATE_UNSPECIFIED\n");
++            fru_time = FRU_DATE_UNSPECIFIED;
++        } else {
++            // The argument to mktime is zoneless
++            tv_1996.tv_sec = mktime(&tm_1996);
++            // FRU time is in minutes and we don't care about microseconds
++            fru_time = (tv->tv_sec - tv_1996.tv_sec) / 60;
++        }
++        header.mfgdate[0] = fru_time         & 0xFF;
++        header.mfgdate[1] = (fru_time >> 8)  & 0xFF;
++        header.mfgdate[2] = (fru_time >> 16) & 0xFF;
++        headerlen = FRU_DATE_AREA_HEADER_SZ; // Expand the header size
++    }
++
++    DEBUG("headerlen is %d\n", headerlen);
++
++    totalsize += headerlen;
++
++    /* Find uninitialized mandatory fields, allocate and initialize them with provided strings */
++    for (field_count = 0, field = fields;
++            field && !field->rec && field_count < nstrings;
++            field = field->next, field_count++)
++    {
++        field->rec = fru_encode_data(LEN_AUTO, strings[field_count]);
++        if (!field->rec) goto err;
++    }
++
++    /* Now calculate the total size of all initialized (mandatory and custom) fields */
++    for (field = &fields[0]; field && field->rec; field = field->next) {
++        totalsize += FRU_FIELDSIZE(field->rec->typelen);
++    }
++
++    header.blocks = FRU_BLOCKS(totalsize); // Round up to multiple of 8 bytes
++    padding_size = header.blocks * FRU_BLOCK_SZ - totalsize;
++
++    out = malloc(FRU_BYTES(header.blocks)); // This will be returned and freed by the caller
++    memset(out, 0, FRU_BYTES(header.blocks));
++    outp = out;
++
++    if (!out) goto err;
++
++    // Now fill the output buffer. First copy the header.
++    memcpy(outp, &header, headerlen);
++    outp += headerlen;
++
++    DEBUG("area size is %d (%d) bytes\n", totalsize, FRU_BYTES(header.blocks));
++    DEBUG("area size in header is (%d) bytes\n", FRU_BYTES(((fru_info_area_t *)out)->blocks));
++
++    // Add the data fields
++    for (field = fields; field && field->rec; field = field->next) {
++        outp += fru_field_copy(outp, field->rec);
++    }
++
++    // Terminate the data fields, add padding and checksum
++    *outp = FRU_FIELD_TERMINATOR;
++    outp += 1 + padding_size;
++    *outp = fru_area_checksum(out);
++
++    DEBUG("area size is %d (%d) bytes\n", totalsize, FRU_BYTES(header.blocks));
++    DEBUG("area size in header is (%d) bytes\n", FRU_BYTES(((fru_info_area_t *)out)->blocks));
++
++err:
++    /*
++     * Free the allocated mandatory fields. Either an error has occured or the fields
++     * have already been copied into the output buffer. Anyway, they aren't needed anymore
++     */
++    for (--field_count; field_count >= 0; field_count--) {
++        free(fields[field_count].rec);
++    }
++    return out;
++}
++
++/**
++ * Allocate and build a Chassis Information Area block.
++ *
++ * The function will allocate a buffer of size that is a muliple of 8 bytes
++ * and is big enough to accomodate the standard area header, all the mandatory
++ * fields, all the supplied custom fields, the required padding and a checksum byte.
++ *
++ * The mandatory fields will be encoded as fits best.
++ * The custom fields will be used as is (pre-encoded).
++ *
++ * It is safe to free (deallocate) any arguments supplied to this function
++ * immediately after the call as all the data is copied to the new buffer.
++ *
++ * Don't forget to free() the returned buffer when you don't need it anymore.
++ *
++ * @returns fru_info_area_t *area A newly allocated buffer containing the created area
++ *
++ */
++fru_chassis_area_t * fru_chassis_info(const fru_exploded_chassis_t *chassis) ///< [in] Exploded chassis info area
++{
++//	int i;
++
++    if(!chassis) {
++        errno = EFAULT;
++        return NULL;
++    }
++
++    fru_reclist_t fields[] = { // List of fields. Mandatory fields are unallocated yet.
++        [FRU_CHASSIS_PARTNO] = { NULL, &fields[FRU_CHASSIS_SERIAL] },
++        [FRU_CHASSIS_SERIAL] = { NULL, chassis->cust },
++    };
++
++    const unsigned char *strings[] = { chassis->pn, chassis->serial };
++    fru_chassis_area_t *out = NULL;
++
++    if (!SMBIOS_CHASSIS_IS_VALID(chassis->type)) {
++        errno = EINVAL;
++        return NULL;
++    }
++
++    out = fru_create_info_area(FRU_CHASSIS_INFO,
++                               chassis->type, NULL, fields,
++                               ARRAY_SZ(strings), strings);
++
++    return out;
++}
++
++/**
++ * Allocate and build a Board Information Area block.
++ *
++ * The function will allocate a buffer of size that is a muliple of 8 bytes
++ * and is big enough to accomodate the standard area header, all the mandatory
++ * fields, all the supplied custom fields, the required padding and a checksum byte.
++ *
++ * The mandatory fields will be encoded as fits best.
++ * The custom fields will be used as is (pre-encoded).
++ *
++ * It is safe to free (deallocate) any arguments supplied to this function
++ * immediately after the call as all the data is copied to the new buffer.
++ *
++ * Don't forget to free() the returned buffer when you don't need it anymore.
++ *
++ * @returns fru_info_area_t *area A newly allocated buffer containing the created area
++ *
++ */
++fru_board_area_t * fru_board_info(const fru_exploded_board_t *board) ///< [in] Exploded board information area
++{
++//	int i;
++
++    if(!board) {
++        errno = EFAULT;
++        return NULL;
++    }
++
++    fru_reclist_t fields[] = { // List of fields. Mandatory fields are unallocated yet.
++        [FRU_BOARD_MFG]      = { NULL, &fields[FRU_BOARD_PRODNAME] },
++        [FRU_BOARD_PRODNAME] = { NULL, &fields[FRU_BOARD_SERIAL] },
++        [FRU_BOARD_SERIAL]   = { NULL, &fields[FRU_BOARD_PARTNO] },
++        [FRU_BOARD_PARTNO]   = { NULL, &fields[FRU_BOARD_FILE] },
++        [FRU_BOARD_FILE]     = { NULL, board->cust },
++    };
++
++    const unsigned char *strings[] = { board->mfg, board->pname, board->serial, board->pn, board->file };
++    fru_board_area_t *out = NULL;
++
++    out = (fru_board_area_t *)fru_create_info_area(FRU_BOARD_INFO,
++            board->lang, &board->tv, fields,
++            ARRAY_SZ(strings), strings);
++
++    return out;
++}
++
++/**
++ * Allocate and build a Product Information Area block.
++ *
++ * The function will allocate a buffer of size that is a muliple of 8 bytes
++ * and is big enough to accomodate the standard area header, all the mandatory
++ * fields, all the supplied custom fields, the required padding and a checksum byte.
++ *
++ * The mandatory fields will be encoded as fits best.
++ * The custom fields will be used as is (pre-encoded).
++ *
++ * It is safe to free (deallocate) any arguments supplied to this function
++ * immediately after the call as all the data is copied to the new buffer.
++ *
++ * Don't forget to free() the returned buffer when you don't need it anymore.
++ *
++ * @returns fru_info_area_t *area A newly allocated buffer containing the created area
++ *
++ */
++fru_product_area_t * fru_product_info(const fru_exploded_product_t *product) ///< [in] Exploded product information area
++{
++//	int i;
++
++    if(!product) {
++        errno = EFAULT;
++        return NULL;
++    }
++
++    fru_reclist_t fields[] = { // List of fields. Mandatory fields are unallocated yet.
++        [FRU_PROD_MFG]     = { NULL, &fields[FRU_PROD_NAME] },
++        [FRU_PROD_NAME]    = { NULL, &fields[FRU_PROD_MODELPN] },
++        [FRU_PROD_MODELPN] = { NULL, &fields[FRU_PROD_VERSION] },
++        [FRU_PROD_VERSION] = { NULL, &fields[FRU_PROD_SERIAL] },
++        [FRU_PROD_SERIAL]  = { NULL, &fields[FRU_PROD_ASSET] },
++        [FRU_PROD_ASSET]   = { NULL, &fields[FRU_PROD_FILE] },
++        [FRU_PROD_FILE]    = { NULL, product->cust },
++    };
++
++    const unsigned char *strings[] = { product->mfg, product->pname,
++                                       product->pn, product->ver,
++                                       product->serial, product->atag,
++                                       product->file
++                                     };
++    fru_product_area_t *out = NULL;
++
++    out = fru_create_info_area(FRU_PRODUCT_INFO,
++                               product->lang, NULL, fields,
++                               ARRAY_SZ(strings), strings);
++
++    return out;
++}
++/**
++ * Create a FRU information file.
++ *
++ * @param[in] area  The array of 5 areas, each may be NULL.
++ *                  Areas must be given in the FRU order, which is:
++ *                  internal use, chassis, board, product, multirecord
++ * @param[out] size On success, the size of the newly created FRU information buffer, in 8-byte blocks
++ *
++ * @returns fru_t * buffer, a newly allocated buffer containing the created FRU information file
++ */
++fru_t * fru_create(fru_area_t area[FRU_MAX_AREAS], size_t *size)
++{
++    fru_t fruhdr = { .ver = FRU_VER_1 };
++    int totalblocks = FRU_BLOCKS(sizeof(fru_t)); // Start with just the header size
++    int area_offsets[FRU_MAX_AREAS] = { // Indices must match values of fru_area_type_t
++        offsetof(fru_t, internal),
++        offsetof(fru_t, chassis),
++        offsetof(fru_t, board),
++        offsetof(fru_t, product),
++        offsetof(fru_t, multirec)
++    };
++    fru_t *out = NULL;
++    int i;
++
++    // First calculate the total size of the FRU information storage file to be allocated.
++    for(i = 0; i < FRU_MAX_AREAS; i++) {
++        uint8_t atype = area[i].atype;
++        uint8_t blocks = area[i].blocks;
++        fru_info_area_t *data = area[i].data;
++
++        // Area type must be valid and match the index
++        if (!FRU_IS_ATYPE_VALID(atype) ||
++                ((atype != (uint8_t)FRU_AREA_NOT_PRESENT) && (atype != i))) {
++            errno = EINVAL;
++            return NULL;
++        }
++
++        int area_offset_index = area_offsets[atype];
++        uint8_t *offset = (uint8_t *)&fruhdr + area_offset_index;
++
++        if(!data ||                                // No data is provided or
++                (!FRU_AREA_HAS_SIZE(atype) && !blocks) || // no size is given for a non-sized area or
++                (!((fru_info_area_t *)data)->blocks)     // the sized area contains a zero size
++          ) {
++            // Mark the area as
++            *offset = 0;
++            continue;
++        }
++
++        if(!blocks) {
++            blocks = data->blocks;
++            area[i].blocks = blocks;
++        }
++
++        *offset = totalblocks;
++        totalblocks += blocks;
++    }
++
++    // Calcute header checksum
++    fruhdr.hchecksum = calc_checksum(&fruhdr, sizeof(fruhdr));
++    out = malloc(FRU_BYTES(totalblocks));
++
++    DEBUG("alocated a buffer at %p\n", out);
++    if (!out) return NULL;
++
++    memset(out, 0, FRU_BYTES(totalblocks));
++
++    memcpy(out, (uint8_t *)&fruhdr, sizeof(fruhdr));
++
++    // Now go through the areas again and copy them into the allocated buffer.
++    // We have all the offsets and sizes set in the previous loop.
++    for(i = 0; i < FRU_MAX_AREAS; i++) {
++        uint8_t atype = area[i].atype;
++        uint8_t blocks = area[i].blocks;
++        uint8_t *data = area[i].data;
++        int area_offset_index = area_offsets[atype];
++        uint8_t *offset = (uint8_t *)&fruhdr + area_offset_index;
++        uint8_t *dst = (void *)out + FRU_BYTES(*offset);
++
++        if (!blocks) continue;
++
++        DEBUG("copying %d bytes of area of type %d to offset 0x%03X (0x%03X)\n",
++              FRU_BYTES(blocks), atype, FRU_BYTES(*offset), dst - (uint8_t *)out
++             );
++        memcpy(dst, data, FRU_BYTES(blocks));
++    }
++
++    *size = totalblocks;
++    return out;
++}
++
++
++#ifdef __STANDALONE__
++
++void dump(int len, const unsigned char *data)
++{
++    int i;
++    printf("Data Dump:");
++    for (i = 0; i < len; i++) {
++        if (!(i % 16)) printf("\n%04X:  ", i);
++        printf("%02X ", data[i]);
++    }
++    printf("\n");
++}
++
++void test_encodings(void)
++{
++    int i, len;
++    uint8_t typelen;
++    unsigned char *test_strings[] = {
++        /* 6-bit ASCII */
++        "IPMI", "OK!",
++        /* BCD plus */
++        "1234-56-7.89 01",
++        /* Simple text */
++        "This is a simple text, with punctuation & other stuff",
++        /* Binary */
++        "\x00\x01\x02\x03\x04\x05 BINARY TEST"
++    };
++    unsigned char *test_types[] = {
++        "6-bit", "6-bit",
++        "BCPplus",
++        "Simple text",
++        "Binary"
++    };
++    int test_lengths[] = { LEN_AUTO, LEN_AUTO, LEN_AUTO, LEN_AUTO, 18 };
++
++    for(i = 0; i < ARRAY_SZ(test_strings); i++) {
++        fru_field_t *field;
++        const unsigned char *out;
++
++        printf("Data set %d.\n", i);
++        printf("Original data ");
++        if (test_lengths[i]) dump(test_lengths[i], test_strings[i]);
++        else printf(": [%s]\n", test_strings[i]);
++
++        printf("Original type: %s\n", test_types[i]);
++        printf("Encoding... ");
++        field = fru_encode_data(test_lengths[i], test_strings[i]);
++        if (FRU_FIELD_TERMINATOR == field->typelen) {
++            printf("FAIL!\n\n");
++            continue;
++        }
++
++        printf("OK\n");
++        printf("Encoded type is: ");
++        switch((field->typelen & __TYPE_BITS_MASK) >> __TYPE_BITS_SHIFT) {
++        case __TYPE_TEXT:
++            printf("Simple text\n");
++            break;
++        case __TYPE_ASCII_6BIT:
++            printf("6-bit\n");
++            break;
++        case __TYPE_BCDPLUS:
++            printf("BCDplus\n");
++            break;
++        default:
++            printf("Binary\n");
++            break;
++        }
++
++        printf("Encoded data ");
++        dump(FRU_FIELDSIZE(field->typelen), (uint8_t *)field);
++        printf("Decoding... ");
++
++        out = fru_decode_data(field);
++        if (!out) {
++            printf("FAIL!");
++            goto next;
++        }
++
++        printf("Decoded data ");
++        if (FRU_ISTYPE(field->typelen, BINARY)) {
++            dump(FRU_FIELDDATALEN(field->typelen), out);
++        }
++        else {
++            printf(": [%s]\n", out);
++        }
++
++        printf("Comparing... ");
++        if (test_lengths[i] && !memcmp(test_strings[i], out, test_lengths[i]) ||
++                !strcmp(test_strings[i], out))
++        {
++            printf("OK!");
++        }
++        else {
++            printf("FAIL!");
++        }
++
++        free((void *)out);
++next:
++        free((void *)field);
++        printf("\n\n");
++    }
++}
++
++int main(int argc, char *argv[])
++{
++    test_encodings();
++    exit(1);
++}
++#endif
++
++
++
+diff --git a/frug.h b/frug.h
+new file mode 100644
+index 0000000..17c7dc8
+--- /dev/null
++++ b/frug.h
+@@ -0,0 +1,243 @@
++/** @file
++ *  @brief Header for FRU information helper functions
++ */
++
++#ifndef __FRULIB_FRU_H__
++#define __FRULIB_FRU_H__
++
++#ifdef __cplusplus
++extern "C" {
++#endif
++
++#include <stdint.h>
++#include <stdlib.h>
++#include <string.h>
++#include <sys/time.h>
++
++#define ARRAY_SZ(a) (sizeof(a) / sizeof((a)[0]))
++
++typedef struct fru_s {
++	uint8_t ver:4, rsvd:4;
++	uint8_t internal;
++	uint8_t chassis;
++	uint8_t board;
++	uint8_t product;
++	uint8_t multirec;
++	uint8_t pad;
++	uint8_t hchecksum; ///< Header checksum
++	uint8_t data[];
++} fru_t;
++
++typedef enum fru_area_type_e {
++	FRU_AREA_NOT_PRESENT = -1,
++	FRU_INTERNAL_USE,
++	FRU_CHASSIS_INFO,
++	FRU_BOARD_INFO,
++	FRU_PRODUCT_INFO,
++	FRU_MULTIRECORD,
++	FRU_MAX_AREAS
++} fru_area_type_t;
++
++typedef enum {
++	FRU_CHASSIS_PARTNO,
++	FRU_CHASSIS_SERIAL
++} fru_chassis_field_t;
++
++typedef enum {
++	FRU_BOARD_MFG,
++	FRU_BOARD_PRODNAME,
++	FRU_BOARD_SERIAL,
++	FRU_BOARD_PARTNO,
++	FRU_BOARD_FILE
++} fru_board_field_t;
++
++typedef enum {
++	FRU_PROD_MFG,
++	FRU_PROD_NAME,
++	FRU_PROD_MODELPN,
++	FRU_PROD_VERSION,
++	FRU_PROD_SERIAL,
++	FRU_PROD_ASSET,
++	FRU_PROD_FILE
++} fru_prod_field_t;
++
++#define FRU_IS_ATYPE_VALID(t) ((t) >= FRU_AREA_NOT_PRESENT && (t) < FRU_MAX_AREAS)
++
++/**
++ * FRU area description structure.
++ *
++ * Contains information about a single arbitrary area.
++ */
++typedef struct fru_area_s {
++	fru_area_type_t atype; /**< FRU area type */
++	uint8_t blocks; /**< Size of the data field in 8-byte blocks */
++	void * data; /**< Pointer to the actual FRU area data */
++} fru_area_t;
++
++/**
++ * Generic FRU area field header structure.
++ *
++ * Every field in chassis, board and product information areas has such a header.
++ */
++typedef struct fru_field_s {
++	uint8_t typelen;   /**< Type/length of the field */
++	uint8_t data[];    /**< The field data */
++} fru_field_t;
++
++
++/**
++ * A single-linked list of FRU area fields.
++ *
++ * This is used to describe any length chains of fields.
++ * Mandatory fields are linked first in the order they appear
++ * in the information area (as per Specification), then custom
++ * fields are linked.
++ */
++typedef struct fru_reclist_s {
++	fru_field_t *rec; /**< A pointer to the field or NULL if not initialized */
++	struct fru_reclist_s *next; /**< The next record in the list or NULL if last */
++} fru_reclist_t;
++
++/**
++ * Allocate a new reclist entry and add it to \a reclist,
++ * set \a reclist to point to the newly allocated entry if
++ * \a reclist was NULL.
++ *
++ * @returns Pointer to the added entry
++ */
++static inline fru_reclist_t *add_reclist(fru_reclist_t **reclist)
++{
++	fru_reclist_t *rec;
++	fru_reclist_t *reclist_ptr = *reclist;
++	rec = (fru_reclist_t *)malloc(sizeof(*rec));
++	if(!rec) return NULL;
++	memset(rec, 0, sizeof(*rec));
++
++	// If the reclist is empty, update it
++	if(!reclist_ptr) {
++		*reclist = rec;
++	} else {
++		// If the reclist is not empty, find the last entry and append the new one as next
++		while(reclist_ptr->next)
++			reclist_ptr = reclist_ptr->next;
++
++		reclist_ptr->next = rec;
++	}
++
++	return rec;
++}
++#define free_reclist(recp) while(recp) { fru_reclist_t *next = recp->next; free(recp); recp = next; }
++
++#define FRU_VER_1    1
++#define FRU_MINIMUM_AREA_HEADER \
++	uint8_t ver:4, rsvd:4;  /**< Area format version */
++
++#define FRU_INFO_AREA_HEADER \
++	FRU_MINIMUM_AREA_HEADER; \
++	uint8_t blocks;         /**< Size in 8-byte blocks */ \
++	uint8_t langtype        /**< Area language code or chassis type (from smbios.h) */
++
++#define LANG_DEFAULT 0
++#define LANG_ENGLISH 25
++
++typedef struct fru_info_area_s { // The generic info area structure
++	FRU_INFO_AREA_HEADER;
++	uint8_t data[];
++} fru_info_area_t;
++
++#define FRU_INFO_AREA_HEADER_SZ sizeof(fru_info_area_t)
++
++typedef struct fru_internal_use_area_s {
++	FRU_MINIMUM_AREA_HEADER;
++	uint8_t data[];
++} fru_internal_use_area_t;
++
++typedef fru_info_area_t fru_chassis_area_t;
++
++typedef struct fru_board_area_s {
++	FRU_INFO_AREA_HEADER;
++	uint8_t mfgdate[3]; ///< Manufacturing date/time in seconds since 1996/1/1 0:00
++	uint8_t data[];     ///< Variable size (multiple of 8 bytes) data with tail padding and checksum
++} fru_board_area_t;
++
++typedef fru_info_area_t fru_product_area_t;
++
++#define FRU_AREA_HAS_DATE(t) (FRU_BOARD_INFO == (t))
++#define FRU_DATE_AREA_HEADER_SZ sizeof(fru_board_area_t)
++#define FRU_DATE_UNSPECIFIED 0
++
++#define FRU_AREA_HAS_SIZE(t) (FRU_INTERNAL_USE < (t) && (t) < FRU_MULTIRECORD)
++#define FRU_AREA_HAS_HEADER(t) (FRU_MULTIRECORD != (t))
++#define FRU_AREA_IS_GENERIC(t) FRU_AREA_HAS_SIZE(t)
++
++#define __TYPE_BITS_SHIFT     6
++#define __TYPE_BITS_MASK      0xC0
++#define __TYPE_BINARY         0x00
++#define __TYPE_BCDPLUS        0x01
++#define __TYPE_ASCII_6BIT     0x02
++#define __TYPE_TEXT           0x03
++
++/** FRU field type. Any of BINARY, BCDPLUS, ASCII_6BIT or TEXT. */
++#define FRU_MAKETYPE(x)        (__TYPE_##x << __TYPE_BITS_SHIFT)
++#define FRU_FIELDDATALEN(x)   ((x) & ~__TYPE_BITS_MASK)
++#define FRU_FIELDMAXLEN       FRU_FIELDDATALEN(UINT8_MAX) // For FRU fields
++#define FRU_FIELDMAXARRAY     (FRU_FIELDMAXLEN + 1) // For C array allocation
++#define FRU_FIELDSIZE(typelen) (FRU_FIELDDATALEN(typelen) + sizeof(fru_field_t))
++#define FRU_TYPELEN(t, l)     (FRU_MAKETYPE(t) | FRU_FIELDDATALEN(l))
++#define FRU_TYPE(t)           (((t) & __TYPE_BITS_MASK) >> __TYPE_BITS_SHIFT)
++#define FRU_ISTYPE(t, type)   (FRU_TYPE(t) == __TYPE_##type)
++
++#define LEN_AUTO              0
++
++#define FRU_6BIT_LENGTH(len)    (((len) * 3 + 3) / 4)
++#define FRU_6BIT_FULLLENGTH(l6) (((l6) * 4) / 3)
++#define FRU_FIELD_EMPTY       FRU_TYPELEN(TEXT, 0)
++#define FRU_FIELD_TERMINATOR  FRU_TYPELEN(TEXT, 1)
++
++#define FRU_BLOCK_SZ 8
++#define FRU_BYTES(blocks) ((blocks) * FRU_BLOCK_SZ)
++#define FRU_BLOCKS(bytes)  (((bytes) + FRU_BLOCK_SZ - 1) / FRU_BLOCK_SZ)
++
++typedef struct {
++	uint8_t type;
++	unsigned char pn[FRU_FIELDMAXARRAY];
++	unsigned char serial[FRU_FIELDMAXARRAY];
++	fru_reclist_t *cust;
++} fru_exploded_chassis_t;
++
++typedef struct {
++	uint8_t lang;
++	struct timeval tv;
++	unsigned char mfg[FRU_FIELDMAXARRAY];
++	unsigned char pname[FRU_FIELDMAXARRAY];
++	unsigned char serial[FRU_FIELDMAXARRAY];
++	unsigned char pn[FRU_FIELDMAXARRAY];
++	unsigned char file[FRU_FIELDMAXARRAY];
++	fru_reclist_t *cust;
++} fru_exploded_board_t;
++
++typedef struct {
++	uint8_t lang;
++	unsigned char mfg[FRU_FIELDMAXARRAY];
++	unsigned char pname[FRU_FIELDMAXARRAY];
++	unsigned char pn[FRU_FIELDMAXARRAY];
++	unsigned char ver[FRU_FIELDMAXARRAY];
++	unsigned char serial[FRU_FIELDMAXARRAY];
++	unsigned char atag[FRU_FIELDMAXARRAY];
++	unsigned char file[FRU_FIELDMAXARRAY];
++	fru_reclist_t *cust;
++} fru_exploded_product_t;
++
++#define fru_loadfield(eafield, value) strncpy(eafield, value, FRU_FIELDMAXLEN)
++
++fru_chassis_area_t * fru_chassis_info(const fru_exploded_chassis_t *chassis);
++fru_board_area_t * fru_board_info(const fru_exploded_board_t *board);
++fru_product_area_t * fru_product_info(const fru_exploded_product_t *product);
++fru_field_t * fru_encode_data(int len, const uint8_t *data);
++fru_t * fru_create(fru_area_t area[FRU_MAX_AREAS], size_t *size);
++
++
++#ifdef __cplusplus
++}
++#endif
++#endif // __FRULIB_FRU_H__
+diff --git a/smbios.h b/smbios.h
+new file mode 100644
+index 0000000..6fe315d
+--- /dev/null
++++ b/smbios.h
+@@ -0,0 +1,48 @@
++#ifndef __FRULIB_SMBIOS_CHASSIS_H__
++#define __FRULIB_SMBIOS_CHASSIS_H__
++
++/*
++ * This file contains definitions for various enums defined
++ * in DMTF SMBIOS Specification.
++ */
++
++enum {
++	SMBIOS_CHASSIS_UNDEFINED,
++	SMBIOS_CHASSIS_OTHER,
++	SMBIOS_CHASSIS_UNKNOWN,
++	SMBIOS_CHASSIS_DESKTOP,
++	SMBIOS_CHASSIS_LPDESKTOP,
++	SMBIOS_CHASSIS_PIZZABOX,
++	SMBIOS_CHASSIS_MINITOWER,
++	SMBIOS_CHASSIS_TOWER,
++	SMBIOS_CHASSIS_PORTABLE,
++	SMBIOS_CHASSIS_LAPTOP,
++	SMBIOS_CHASSIS_NOTEBOOK,
++	SMBIOS_CHASSIS_HANDHELD,
++	SMBIOS_CHASSIS_DOCKSTATION,
++	SMBIOS_CHASSIS_AIO,
++	SMBIOS_CHASSIS_SUBNOTEBOOK,
++	SMBIOS_CHASSIS_SPACESAVING,
++	SMBIOS_CHASSIS_LUNCHBOX,
++	SMBIOS_CHASSIS_MAINSERVER,
++	SMBIOS_CHASSIS_EXPANSION,
++	SMBIOS_CHASSIS_SUBCHASSIS,
++	SMBIOS_CHASSIS_BUSEXPANSION,
++	SMBIOS_CHASSIS_PERIPHERAL,
++	SMBIOS_CHASSIS_RAID,
++	SMBIOS_CHASSIS_RACKMOUNT,
++	SMBIOS_CHASSIS_SEALED,
++	SMBIOS_CHASSIS_MULTISYSTEM,
++	SMBIOS_CHASSIS_COMPACT_PCI,
++	SMBIOS_CHASSIS_ADVANCED_TCA,
++	SMBIOS_CHASSIS_BLADE,
++	SMBIOS_CHASSIS_BLADE_ENCLOSURE,
++	SMBIOS_CHASSIS_TABLET,
++	SMBIOS_CHASSIS_CONVERTIBLE,
++	SMBIOS_CHASSIS_DETACHABLE,
++	SMBIOS_CHASSIS_TYPES_TOTAL,
++};
++
++#define SMBIOS_CHASSIS_IS_VALID(t) ((t) > SMBIOS_CHASSIS_UNDEFINED && (t) < SMBIOS_CHASSIS_TYPES_TOTAL)
++
++#endif // __FRULIB_SMBIOS_CHASSIS_H__
+diff --git a/tlv.cpp b/tlv.cpp
+new file mode 100644
+index 0000000..b31b82d
+--- /dev/null
++++ b/tlv.cpp
+@@ -0,0 +1,429 @@
++#include <unistd.h>
++#include <algorithm>
++#include <cstdio>
++#include <cstring>
++#include <exception>
++#include <fstream>
++#include <iostream>
++#include <map>
++#include <netinet/in.h>
++
++#include <phosphor-logging/log.hpp>
++#include "tlv.hpp"
++#include "frug.h"
++
++using namespace phosphor::logging;
++
++volatile int debug_level = 0;
++#define debug(level, fmt, args...) do { \
++	int e = errno;                      \
++	if(level <= debug_level) {          \
++		std::printf("DEBUG: ");              \
++		errno = e;                      \
++		std::printf(fmt, ##args);            \
++		std::printf("\n");                   \
++		errno = e;                      \
++	}                                   \
++} while(0)
++
++
++#define fatal(fmt, args...) do {  \
++	fprintf(stderr, fmt, ##args); \
++	fprintf(stderr, "\n");        \
++	exit(1);                      \
++} while(0)
++
++
++static void
++tlv_show(tlv_info_t& info)
++{
++	std::cout << "=================Pasred TLV info=================" << std::endl;	
++    if(!info.product_name.empty()) {
++        std::cout <<"Product Name: " << info.product_name<< std::endl;
++    }
++    if(!info.part_number.empty()) {
++        std::cout <<"Part Number: " << info.part_number<< std::endl;
++    }
++    if(!info.serial_number.empty()) {
++        std::cout <<"Serial Number: " << info.serial_number<< std::endl;
++    }
++    //if(info.mac) {
++		std::printf("MAC: %02x-%02x-%02x-%02x-%02x-%02x\n", 
++			info.mac[0], info.mac[1], info.mac[2],
++			info.mac[3], info.mac[4], info.mac[5]);
++    //}
++    if(info.mac_range) {
++        std::cout <<"MAC Range: "<<  info.mac_range<< std::endl;
++    }
++    if(!info.manufacturer.empty()) {
++        std::cout <<"Manufacturer: " << info.manufacturer<< std::endl;
++    }
++    if(!info.manufacture_date.empty()) {
++        std::cout <<"Manufacture Date: " << info.manufacture_date<< std::endl;
++    }
++    if(!info.vendor.empty()) {
++        std::cout <<"Vendor: " << info.vendor<< std::endl;
++    }
++    if(!info.platform_name.empty()) {
++        std::cout <<"Platform Name: " << info.platform_name<< std::endl;
++    }
++    if(info.device_version) {
++        std::cout <<"Device Version: "<<  info.device_version<< std::endl;
++    }
++    if(!info.label_revision.empty()) {
++        std::cout <<"Label Revision: " << info.label_revision<< std::endl;
++    }
++    if(!info.country_code.empty()) {
++        std::cout <<"Country Code: " << info.country_code<< std::endl;
++    }
++    if(!info.diag_version.empty()) {
++        std::cout <<"Diag Version: " << info.diag_version<< std::endl;
++    }
++    if(!info.service_tag.empty()) {
++        std::cout <<"Service Tag: " << info.service_tag<< std::endl;
++    }
++    if(!info.tlv_version.empty()) {
++        std::cout <<"Version: " << info.tlv_version<< std::endl;
++    }
++	std::cout << "=================end=================" << std::endl;	
++}
++
++static int is_valid_tlv__(tlvinfo_tlv_t *tlv)
++{
++       return( (tlv->type != 0x00) &&
++               (tlv->type != 0xFF) );
++
++}
++extern "C" uint32_t tlv_crc32(uint32_t crc, const void *buf, int size);
++
++static bool is_valid_tlvinfo_header__(tlvinfo_header_t *hdr)
++{
++    return( (std::strcmp(hdr->signature, TLV_INFO_ID_STRING) == 0) &&
++            (hdr->version == TLV_INFO_VERSION) &&
++            (ntohs(hdr->totallen) <= TLV_TOTAL_LEN_MAX) );
++}
++
++static bool
++checksum_validate__(const uint8_t *data)
++{
++    tlvinfo_header_t* data_hdr = (tlvinfo_header_t *) data;
++    tlvinfo_tlv_t* data_crc;
++    unsigned int calc_crc;
++    unsigned int stored_crc;
++
++    // Is the eeprom header valid?
++    if (!is_valid_tlvinfo_header__(data_hdr)) {
++        return false;
++    }
++
++    // Is the last TLV a CRC?
++    data_crc = (tlvinfo_tlv_t *) &data[sizeof(tlvinfo_header_t) +
++                                       ntohs(data_hdr->totallen) - (sizeof(tlvinfo_tlv_t) + 4)];
++
++    if ((data_crc->type != TLV_CODE_CRC_32) || (data_crc->length != 4)) {
++        log<level::ERR>("TLV CRC format is invalid");			
++        return true;
++    }
++
++    // Calculate the checksum
++    calc_crc = tlv_crc32(0, (void *)data,
++                          sizeof(tlvinfo_header_t) + ntohs(data_hdr->totallen) - 4);
++    stored_crc = (data_crc->value[0] << 24) |
++        (data_crc->value[1] << 16) |
++        (data_crc->value[2] <<  8) |
++        data_crc->value[3];
++
++    if(calc_crc != stored_crc)  {
++        log<level::ERR>("TLV data crc error", 
++						entry("0x%.8x != 0x%.8x", stored_crc, calc_crc));			
++        return false;
++    }
++    return true;
++}
++
++static void
++decode_tlv__(tlv_info_t& info, tlvinfo_tlv_t *tlv)
++{
++    switch (tlv->type)
++        {
++#if 0        
++            case TLV_CODE_PRODUCT_NAME : 
++            {
++                auto & s = info.product_name;
++                s.assign((char *)tlv->value, tlv->length); 
++                break; 
++            }				
++#else		
++            /* String TLVs */
++#define CASE_TLV_STRING(_info, _member, _code, _tlv)                    \
++            case TLV_CODE_##_code :                                     \
++                { \
++                    auto & s = _info . _member;  \
++                    s.assign ((char *)_tlv->value, _tlv->length); \
++                    break; \
++                }
++
++            CASE_TLV_STRING(info, product_name, PRODUCT_NAME, tlv);
++            CASE_TLV_STRING(info, part_number, PART_NUMBER, tlv);
++            CASE_TLV_STRING(info, serial_number, SERIAL_NUMBER, tlv);
++            CASE_TLV_STRING(info, manufacture_date, MANUF_DATE, tlv);
++            CASE_TLV_STRING(info, label_revision, LABEL_REVISION, tlv);
++            CASE_TLV_STRING(info, platform_name, PLATFORM_NAME, tlv);
++            CASE_TLV_STRING(info, tlv_version, TLV_VERSION, tlv);
++            CASE_TLV_STRING(info, manufacturer, MANUF_NAME, tlv);
++            CASE_TLV_STRING(info, country_code, MANUF_COUNTRY, tlv);
++            CASE_TLV_STRING(info, vendor, VENDOR_NAME, tlv);
++            CASE_TLV_STRING(info, service_tag, SERVICE_TAG, tlv);
++            CASE_TLV_STRING(info, diag_version, DIAG_VERSION, tlv);
++#endif			
++        case TLV_CODE_MAC_BASE:
++            memcpy(info.mac, tlv->value, 6);
++            break;
++
++        case TLV_CODE_DEVICE_VERSION:
++            info.device_version = tlv->value[0];
++            break;
++
++        case TLV_CODE_MAC_SIZE:
++            info.mac_range = (tlv->value[0] << 8) | tlv->value[1];
++            break;
++
++        case TLV_CODE_CRC_32:
++            info.crc =
++                (tlv->value[0] << 24) |
++                (tlv->value[1] << 16) |
++                (tlv->value[2] <<  8) |
++                (tlv->value[3]);
++            break;
++
++        default:
++			log<level::DEBUG>("TLV: An unrecognized code", 
++							entry("type:0x%.2x", tlv->type));
++            break;
++        }
++}
++
++bool isTLV(const uint8_t* fruData, const size_t dataLen){	
++    tlvinfo_header_t* data_hdr = (tlvinfo_header_t *) fruData;
++
++	if (dataLen < sizeof(tlvinfo_header_t)) {
++		return false;
++	}
++
++    if ( !is_valid_tlvinfo_header__(data_hdr) ) {	
++        return false;
++    }
++	
++    return true;
++}
++
++
++long hex2byte(const char *hex) {
++	static long hextable[256] = {-1};
++	if (!hex) return -1;
++
++
++	std::vector<int> v = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9}; 
++	for (auto i : v) {
++		hextable['0' + i] = i;
++	}
++
++	v = {0, 1, 2, 3, 4, 5}; 
++	for (auto i : v) {
++		hextable['A' + i] = 10 + i;
++		hextable['a' + i] = 10 + i;
++	}
++
++	debug(9, "[%d]hi = %02X, lo = %02X", __LINE__, hex[0], hex[1]);
++
++	long hi = hextable[(int)hex[0]];
++	long lo = hextable[(int)hex[1]];
++
++	debug(9, "hi = %02lX, lo = %02lX", hi, lo);
++
++	if (hi < 0 || lo < 0)
++		return -1;
++
++	return ((hi << 4) | lo);
++}
++	
++static fru_field_t * fru_encode_custom_binary_field(const char *hexstr, int len)
++{
++	fru_field_t *rec;
++	
++	debug(3, "The custom field is marked as binary, length is %d", len);
++	if (len % 2)
++		fatal("Must provide even number of nibbles for binary data");
++
++	rec = fru_encode_data(len, (const uint8_t *)hexstr);
++
++	return rec;
++}
++
++bool datestr_to_tv(const char *datestr, struct timeval *tv)
++{
++	struct tm tm = {0};
++	time_t time;
++	char *ret;
++
++	ret = strptime(datestr, "%m/%d/%Y%t%T", &tm);
++	if (!ret || *ret != 0)
++		return false;
++	tzset(); // Set up local timezone
++	tm.tm_isdst = -1; // Use local timezone data in mktime
++	time = mktime(&tm); // Here we have local time since local Epoch
++	tv->tv_sec = time + timezone; // Convert to UTC
++	tv->tv_usec = 0;
++
++	return true;
++}
++	
++/* @fruData: input binary data and output.
++ * @dataLen: how many bytes of input data.
++ * @return : new size of output data.
++ */
++size_t tlv2Fru(uint8_t* fruData, const size_t dataLen)
++{
++    int tlv_end;
++    int curr_tlv;
++	size_t nuLen = 0;
++	tlv_info_t onie_info;
++    tlvinfo_header_t* data_hdr = (tlvinfo_header_t *) fruData;
++    tlvinfo_tlv_t* data_tlv;
++
++	/******** Parse TLVinfo **********/	
++    if (!checksum_validate__(fruData)) {
++        log<level::ERR>("Data is not in TlvInfo format");	
++        return 0;
++    }
++    curr_tlv = sizeof(tlvinfo_header_t);
++    tlv_end  = sizeof(tlvinfo_header_t) + ntohs(data_hdr->totallen);
++    while (curr_tlv < tlv_end) {
++        data_tlv = (tlvinfo_tlv_t *) &fruData[curr_tlv];
++        if (!is_valid_tlv__(data_tlv)) {
++	        log<level::ERR>("Data invalid TLV field starting ", 
++							entry("at offset %d", curr_tlv));			
++            return 0;
++        }
++        decode_tlv__(onie_info, data_tlv);
++        curr_tlv += sizeof(tlvinfo_tlv_t) + data_tlv->length;
++    }
++
++	if (debug_level) {
++		tlv_show(onie_info);
++	}
++
++	/******** fruGen **********/
++	{
++		fru_t *fru;		
++		size_t blks;
++
++        fru_area_t areas[FRU_MAX_AREAS] = {
++                { .atype = FRU_INTERNAL_USE },
++                { .atype = FRU_CHASSIS_INFO },
++                { .atype = FRU_BOARD_INFO, },
++                { .atype = FRU_PRODUCT_INFO, },
++                { .atype = FRU_MULTIRECORD }
++        };
++
++		bool has_board    = true,
++		     has_product  = true;
++
++		fru_exploded_board_t board = { 0};
++		board.lang = LANG_ENGLISH;
++		fru_exploded_product_t product = { 0};
++		product.lang = LANG_ENGLISH;
++
++		/*listed in the order of TLV type codes.*/
++		strncpy((char*)product.pname, onie_info.product_name.c_str(), FRU_FIELDMAXLEN);
++		strncpy((char*)product.pn, onie_info.part_number.c_str(), FRU_FIELDMAXLEN);
++		strncpy((char*)product.serial, onie_info.serial_number.c_str(), FRU_FIELDMAXLEN);
++		strncpy((char*)product.ver, onie_info.label_revision.c_str(), FRU_FIELDMAXLEN);
++		strncpy((char*)board.pname, onie_info.platform_name.c_str(), FRU_FIELDMAXLEN);
++		strncpy((char*)board.mfg, onie_info.manufacturer.c_str(), FRU_FIELDMAXLEN);		
++		strncpy((char*)product.mfg, onie_info.vendor.c_str(), FRU_FIELDMAXLEN);	
++		strncpy((char*)product.atag, onie_info.service_tag.c_str(), FRU_FIELDMAXLEN);
++
++		const char *date = onie_info.manufacture_date.c_str();
++		
++		if (!datestr_to_tv(date, &board.tv)) {
++		        log<level::ERR>("Invalid board date/time format", 
++								entry("%s", date));
++			std::memset(&board.tv, 0, sizeof(board.tv));		
++		}
++
++		if (has_board) {		
++			int e;
++			fru_board_area_t *bi = NULL;
++
++			debug(1, "FRU file will have a board information area");
++			
++			/*Put MAC address info Custom Field*/
++			uint8_t  null_mac[sizeof(onie_info.mac)] = {0};			
++			if (std::memcmp(onie_info.mac, null_mac, sizeof(onie_info.mac))) {
++				fru_reclist_t *custptr;
++				fru_reclist_t **custom = &board.cust;
++				
++				custptr = add_reclist(custom);
++				custptr->rec = fru_encode_custom_binary_field((const char *)onie_info.mac, sizeof(onie_info.mac));
++
++				if (!custptr->rec) {
++					fatal("Failed to encode custom field. Memory allocation or field length problem.");
++				}
++			}
++
++			bi = fru_board_info(&board);
++			e = errno;
++			free_reclist(board.cust);
++
++			if (bi)
++				areas[FRU_BOARD_INFO].data = bi;
++			else {
++				errno = e;
++				debug(1,"Error allocating a board info area\n");
++			}
++		}
++
++		if (has_product) {
++			int e;
++			fru_product_area_t *pi = NULL;
++			
++			debug(1, "FRU file will have a product information area");
++			debug(3, "Product information area's custom field list is %p", product.cust);
++			pi = fru_product_info(&product);
++
++			e = errno;
++			free_reclist(product.cust);
++
++			if (pi)
++				areas[FRU_PRODUCT_INFO].data = pi;
++			else {
++				errno = e;
++				fatal("Error allocating a product info area: %m");
++			}
++		}
++		
++			
++		fru = fru_create(areas, &blks);
++		nuLen = FRU_BYTES(blks);	
++		if (!fru) {
++			fatal("Error allocating a FRU file buffer: %m");
++		}
++		
++		if (debug_level) {
++			std::cout << "FRU size: " << nuLen <<"::::" << std::endl;	
++			uint8_t* fru_u8p = (uint8_t*)fru;
++			for (size_t i=0; i<nuLen; ++i) {
++				if ((i%8) == 0)  std::cout << " ";	
++				if ((i%16) == 0)  std::cout << std::endl;			
++				std::printf("%02x ", fru_u8p[i]);
++			}		
++			std::cout << std::endl;	
++		}
++	    std::memcpy(fruData, (uint8_t*)fru, nuLen);	
++	}
++		
++	return nuLen;
++}
++
++
+diff --git a/tlv.hpp b/tlv.hpp
+new file mode 100644
+index 0000000..971ed18
+--- /dev/null
++++ b/tlv.hpp
+@@ -0,0 +1,78 @@
++#include <unistd.h>
++
++
++
++/**
++ *  The TLV Types.
++ */
++#define TLV_CODE_PRODUCT_NAME   0x21
++#define TLV_CODE_PART_NUMBER    0x22
++#define TLV_CODE_SERIAL_NUMBER  0x23
++#define TLV_CODE_MAC_BASE       0x24
++#define TLV_CODE_MANUF_DATE     0x25
++#define TLV_CODE_DEVICE_VERSION 0x26
++#define TLV_CODE_LABEL_REVISION 0x27
++#define TLV_CODE_PLATFORM_NAME  0x28
++#define TLV_CODE_TLV_VERSION   0x29
++#define TLV_CODE_MAC_SIZE       0x2A
++#define TLV_CODE_MANUF_NAME     0x2B
++#define TLV_CODE_MANUF_COUNTRY  0x2C
++#define TLV_CODE_VENDOR_NAME    0x2D
++#define TLV_CODE_DIAG_VERSION   0x2E
++#define TLV_CODE_SERVICE_TAG    0x2F
++#define TLV_CODE_VENDOR_EXT     0xFD
++#define TLV_CODE_CRC_32         0xFE
++
++#define TLV_INFO_ID_STRING      "TlvInfo"
++#define TLV_INFO_VERSION        0x01
++#define TLV_INFO_MAX_LEN        2048
++#define TLV_TOTAL_LEN_MAX       (TLV_INFO_MAX_LEN - sizeof(tlvinfo_header_t))
++
++typedef struct __attribute__ ((__packed__)) tlvinfo_header_s {
++    char        signature[8];       /* 0x00 - 0x07 EEPROM Tag "TlvInfo" */
++    uint8_t     version;            /* 0x08        Structure version    */
++    uint16_t    totallen;           /* 0x09 - 0x0A Length of all data which follows */
++} tlvinfo_header_t;
++
++typedef struct __attribute__ ((__packed__)) tlvinfo_tlv_s {
++    uint8_t  type;
++    uint8_t  length;
++    uint8_t  value[0];
++} tlvinfo_tlv_t;
++
++typedef struct tlv_info_s {
++
++    std::string product_name;
++    std::string part_number;
++    std::string serial_number;
++    uint8_t     mac[6];
++    std::string manufacture_date;
++    uint8_t     device_version;
++    std::string label_revision;
++    std::string platform_name;
++    std::string tlv_version;
++    uint16_t    mac_range;
++    std::string manufacturer;
++    std::string country_code;
++    std::string vendor;
++    std::string diag_version;
++    std::string service_tag;
++    uint32_t    crc;
++
++    /**
++     * Vendor Extensions list, if available.
++     */
++    //list_head_t vx_list;
++
++    /* Internal/debug */
++    char* _hdr_id_string;
++    uint8_t     _hdr_version;
++    uint8_t     _hdr_length;
++    uint8_t     _hdr_valid_crc;
++
++} tlv_info_t;
++
++
++bool isTLV(const uint8_t* fruData, const size_t dataLen);
++size_t tlv2Fru(uint8_t* data, const size_t dataLen);
++
+diff --git a/writefrudata.cpp b/writefrudata.cpp
+index 0b70d3f..38b22e6 100644
+--- a/writefrudata.cpp
++++ b/writefrudata.cpp
+@@ -19,6 +19,7 @@
+ #include <sdbusplus/bus.hpp>
+ #include <sstream>
+ #include <vector>
++#include "tlv.hpp"
+ 
+ using namespace ipmi::vpd;
+ using namespace phosphor::logging;
+@@ -684,6 +685,19 @@ int validateFRUArea(const uint8_t fruid, const char* fruFilename,
+     std::fclose(fruFilePointer);
+     fruFilePointer = NULL;
+ 
++    if (isTLV(fruData, dataLen))
++    {
++		size_t nulen = tlv2Fru(fruData, dataLen);
++
++		if (nulen > dataLen) {
++	        log<level::ERR>("Convert TLV to FRU failed", 
++							entry("sized:%d > %d", nulen, dataLen));
++	        return cleanupError(fruFilePointer, fruAreaVec);
++		} else {
++			dataLen = nulen;
++		}
++    }
++
+     rc = ipmiValidateCommonHeader(fruData, dataLen);
+     if (rc < 0)
+     {
+-- 
+2.1.4
+

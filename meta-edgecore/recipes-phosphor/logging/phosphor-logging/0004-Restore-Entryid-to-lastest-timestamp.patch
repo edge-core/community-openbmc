@@ -1,0 +1,55 @@
+diff --git a/log_manager.cpp b/log_manager.cpp
+index a86769d..d78d7e9 100644
+--- a/log_manager.cpp
++++ b/log_manager.cpp
+@@ -646,6 +646,21 @@ void Manager::erase(uint32_t entryId)
+     }
+ }
+ 
++uint32_t Manager::getIDFromLastestLoggingTimeStamp()
++{
++    uint32_t id=entries.rbegin()->first;
++    uint64_t timestamp=entries.rbegin()->second->timestamp();
++    for (auto it = entries.begin(); it != entries.end();)
++    {
++        if (it->second->timestamp()>timestamp){
++            id=it->second->id();
++            timestamp = it->second->timestamp();
++        }
++        ++it;
++    }
++    return id;
++}
++
+ void Manager::restore()
+ {
+     auto sanity = [](const auto& id, const auto& restoredId) {
+@@ -693,7 +708,7 @@ void Manager::restore()
+ 
+     if (!entries.empty())
+     {
+-        entryId = entries.rbegin()->first;
++        entryId = getIDFromLastestLoggingTimeStamp();
+     }
+     updateBufFullPersistend();
+ }
+diff --git a/log_manager.hpp b/log_manager.hpp
+index 84e12bd..d2c8364 100644
+--- a/log_manager.hpp
++++ b/log_manager.hpp
+@@ -169,7 +169,14 @@ class Manager : public details::ServerObject<details::ManagerIface>
+     {
+         return entryId;
+     }
+-
++
++    /**
++     * @brief Returns the ID of the last created entry by timestamp
++     *
++     * @return uint32_t - The ID
++     */
++    uint32_t getIDFromLastestLoggingTimeStamp();
++
+     /** @brief Creates an event log
+      *
+      *  This is an alternative to the _commit() API.  It doesn't use

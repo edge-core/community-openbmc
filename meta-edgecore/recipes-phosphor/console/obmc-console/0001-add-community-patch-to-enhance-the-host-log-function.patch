@@ -1,0 +1,102 @@
+From 5935417b939c3b993e8403ef4d616097c3f99b0c Mon Sep 17 00:00:00 2001
+From: aken_liu <aken_liu@edge-core.com>
+Date: Fri, 21 Jun 2024 07:06:16 +0000
+Subject: [PATCH] add community patch to enhance the host-log function 
+ https://github.com/openbmc/obmc-console/commit/46d9ef298f2e26f4c513fedff3b8a26fdf4b2d35
+   Do not truncate log files after reboot The log file will be truncated
+ during   the log_init process, so that the logs will be lost after
+ bmc(obmc-console)  restarts.
+
+---
+ log-handler.c | 40 +++++++++++++++++++++++++++++++---------
+ 1 file changed, 31 insertions(+), 9 deletions(-)
+
+diff --git a/log-handler.c b/log-handler.c
+index 2e0df6e..9bc967c 100644
+--- a/log-handler.c
++++ b/log-handler.c
+@@ -51,7 +51,7 @@ static struct log_handler *to_log_handler(struct handler *handler)
+ 	return container_of(handler, struct log_handler, handler);
+ }
+ 
+-static int log_trim(struct log_handler *lh, size_t space)
++static int log_trim(struct log_handler *lh)
+ {
+ 	int rc;
+ 
+@@ -63,7 +63,7 @@ static int log_trim(struct log_handler *lh, size_t space)
+ 		/* don't return, as we need to re-open the logfile */
+ 	}
+ 
+-	lh->fd = open(lh->log_filename, O_RDWR | O_CREAT | O_TRUNC, 0644);
++	lh->fd = open(lh->log_filename, O_WRONLY | O_CREAT | O_TRUNC, 0644);
+ 	if (lh->fd < 0) {
+ 		warn("Can't open log buffer file %s", lh->log_filename);
+ 		return -1;
+@@ -84,7 +84,7 @@ static int log_data(struct log_handler *lh, uint8_t *buf, size_t len)
+ 	}
+ 
+ 	if (lh->size + len > lh->maxsize) {
+-		rc = log_trim(lh, len);
++		rc = log_trim(lh);
+ 		if (rc)
+ 			return rc;
+ 	}
+@@ -123,6 +123,29 @@ static enum ringbuffer_poll_ret log_ringbuffer_poll(void *arg,
+ 	return RINGBUFFER_POLL_OK;
+ }
+ 
++static int log_create(struct log_handler *lh)
++{
++	off_t pos;
++
++	lh->fd = open(lh->log_filename, O_WRONLY | O_CREAT | O_APPEND, 0644);
++	if (lh->fd < 0) {
++		warn("Can't open log buffer file %s", lh->log_filename);
++		return -1;
++	}
++	pos = lseek(lh->fd, 0, SEEK_END);
++	if (pos < 0) {
++		warn("Can't query log position for file %s", lh->log_filename);
++		close(lh->fd);
++		return -1;
++	}
++	lh->size = pos;
++	if ((size_t)pos >= lh->maxsize) {
++		return log_trim(lh);
++	}
++
++	return 0;
++}
++
+ static int log_init(struct handler *handler, struct console *console,
+ 		struct config *config)
+ {
+@@ -150,12 +173,6 @@ static int log_init(struct handler *handler, struct console *console,
+ 	if (!filename)
+ 		filename = default_filename;
+ 
+-	lh->fd = open(filename, O_RDWR | O_CREAT | O_TRUNC, 0644);
+-	if (lh->fd < 0) {
+-		warn("Can't open log buffer file %s", filename);
+-		return -1;
+-	}
+-
+ 	lh->log_filename = strdup(filename);
+ 
+ 	rc = asprintf(&lh->rotate_filename, "%s.1", filename);
+@@ -164,6 +181,11 @@ static int log_init(struct handler *handler, struct console *console,
+ 		return -1;
+ 	}
+ 
++	rc = log_create(lh);
++	if (rc < 0) {
++		return -1;
++	}
++
+ 	lh->rbc = console_ringbuffer_consumer_register(console,
+ 			log_ringbuffer_poll, lh);
+ 
+-- 
+2.25.0
+

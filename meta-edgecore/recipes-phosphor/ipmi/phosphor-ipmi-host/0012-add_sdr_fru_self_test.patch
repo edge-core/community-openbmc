@@ -1,0 +1,192 @@
+diff --git a/apphandler.cpp b/apphandler.cpp
+index fe74bb0b..6e966746 100644
+--- a/apphandler.cpp
++++ b/apphandler.cpp
+@@ -96,6 +96,10 @@ static constexpr uint8_t oemCmdEnd = 255;
+ static constexpr uint8_t invalidParamSelectorStart = 8;
+ static constexpr uint8_t invalidParamSelectorEnd = 191;
+ 
++#define FRU_SELF_TEST_LOG_PATH "/tmp/fru_self_test.log"
++uint8_t selfTestAnswerCode = 0x55;
++uint8_t selfTestErrorCode = 0;
++
+ /**
+  * @brief Returns the Version info from primary s/w object
+  *
+@@ -753,9 +757,33 @@ auto ipmiAppGetSelfTestResults() -> ipmi::RspType<uint8_t, uint8_t>
+     //      [2] 1b = Internal Use Area of BMC FRU corrupted.
+     //      [1] 1b = controller update 'boot block' firmware corrupted.
+     //      [0] 1b = controller operational firmware corrupted.
+-    constexpr uint8_t notImplemented = 0x56;
+-    constexpr uint8_t zero = 0;
+-    return ipmi::responseSuccess(notImplemented, zero);
++    FILE *fruSlfTFp = NULL;
++    uint8_t tmp_buf[4] = {0};
++    uint8_t fruSelfTest = 0;
++
++    if((fruSlfTFp = fopen(FRU_SELF_TEST_LOG_PATH, "r")) != NULL)
++    {
++        if(!fread(tmp_buf, 4, 1, fruSlfTFp))
++        {
++            log<level::ERR>("Error reading fruSelfTest.\n");
++        }
++        else
++        {
++            tmp_buf[2] = tmp_buf[2] - '0';
++            tmp_buf[3] = tmp_buf[3] - '0';
++
++            fruSelfTest = tmp_buf[2] * 16 + tmp_buf[3];
++
++            selfTestErrorCode |= fruSelfTest;
++
++            if(selfTestErrorCode)
++            {
++                selfTestAnswerCode = IPMI_CMD_GET_SELF_TEST_CORRUPTED;
++            }
++        }
++    }
++
++    return ipmi::responseSuccess(selfTestAnswerCode, selfTestErrorCode);
+ }
+ 
+ static constexpr size_t uuidBinaryLength = 16;
+diff --git a/apphandler.hpp b/apphandler.hpp
+index 4f03121d..e6545f71 100644
+--- a/apphandler.hpp
++++ b/apphandler.hpp
+@@ -35,3 +35,27 @@ enum ipmi_app_sysinfo_params
+     IPMI_SYSINFO_OS_HYP_URL = 0x07,
+     IPMI_SYSINFO_OEM_START = 0xC0, // Start of range of OEM parameters
+ };
++
++enum ipmi_get_self_test_answer
++{
++    IPMI_CMD_GET_SELF_TEST_ALL_PASSED = 0x55,
++    IPMI_CMD_GET_SELF_TEST_NOT_IMPLEMENTED = 0x56,
++    IPMI_CMD_GET_SELF_TEST_CORRUPTED = 0x57,
++    IPMI_CMD_GET_SELF_TEST_FATAL_HW_ERROR = 0x58,
++    IPMI_CMD_GET_SELF_TEST_RESERVED = 0xFF,
++};
++
++enum ipmi_get_self_test_error
++{
++    IPMI_CMD_GET_SELF_TEST_BAD_OF = 0x01,
++    IPMI_CMD_GET_SELF_TEST_BAD_BB = 0x02,
++    IPMI_CMD_GET_SELF_TEST_BAD_PS = 0x04,
++    IPMI_CMD_GET_SELF_TEST_SDR_EMPTY = 0x08,
++    IPMI_CMD_GET_SELF_TEST_BAD_IPMB = 0x10,
++    IPMI_CMD_GET_SELF_TEST_BAD_FRU = 0x20,
++    IPMI_CMD_GET_SELF_TEST_BAD_SDR = 0x40,
++    IPMI_CMD_GET_SELF_TEST_BAD_SEL = 0x80,
++};
++
++extern uint8_t selfTestAnswerCode;
++extern uint8_t selfTestErrorCode;
+\ No newline at end of file
+diff --git a/read_fru_data.cpp b/read_fru_data.cpp
+index fe61a617..9b9ad634 100644
+--- a/read_fru_data.cpp
++++ b/read_fru_data.cpp
+@@ -2,6 +2,7 @@
+ 
+ #include "fruread.hpp"
+ 
++#include "apphandler.hpp"
+ #include <algorithm>
+ #include <ipmid/api.hpp>
+ #include <ipmid/types.hpp>
+@@ -75,6 +76,8 @@ ipmi::PropertyMap readAllProperties(const std::string& intf,
+                         entry("EXCEPTION=%s", e.what()),
+                         entry("INTERFACE=%s", intf.c_str()),
+                         entry("PATH=%s", objPath.c_str()));
++        selfTestAnswerCode = IPMI_CMD_GET_SELF_TEST_CORRUPTED;
++        selfTestErrorCode |= IPMI_CMD_GET_SELF_TEST_BAD_FRU;
+     }
+ 
+     return properties;
+diff --git a/sensorhandler.cpp b/sensorhandler.cpp
+index f153c34c..64b7ac92 100644
+--- a/sensorhandler.cpp
++++ b/sensorhandler.cpp
+@@ -5,6 +5,7 @@
+ #include "entity_map_json.hpp"
+ #include "fruread.hpp"
+ 
++#include "apphandler.hpp"
+ #include <mapper.h>
+ #include <systemd/sd-bus.h>
+ 
+@@ -589,12 +590,16 @@ ipmi::RspType<uint8_t, // sensor reading
+ {
+     if (sensorNum == 0xFF)
+     {
++        selfTestAnswerCode = IPMI_CMD_GET_SELF_TEST_CORRUPTED;
++        selfTestErrorCode |= IPMI_CMD_GET_SELF_TEST_BAD_SDR;
+         return ipmi::responseInvalidFieldRequest();
+     }
+ 
+     const auto iter = ipmi::sensor::sensors.find(sensorNum);
+     if (iter == ipmi::sensor::sensors.end())
+     {
++        selfTestAnswerCode = IPMI_CMD_GET_SELF_TEST_CORRUPTED;
++        selfTestErrorCode |= IPMI_CMD_GET_SELF_TEST_BAD_SDR;
+         return ipmi::responseSensorInvalid();
+     }
+     if (ipmi::sensor::Mutability::Read !=
+@@ -685,6 +690,9 @@ ipmi::RspType<uint8_t, // sensor reading
+         constexpr uint8_t assertionStatesLsb = 0;
+         constexpr uint8_t assertionStatesMsb = 0;
+ 
++        selfTestAnswerCode = IPMI_CMD_GET_SELF_TEST_CORRUPTED;
++        selfTestErrorCode |= IPMI_CMD_GET_SELF_TEST_BAD_SDR;
++
+         return ipmi::responseSuccess(senReading, reserved, readState,
+                                      senScanState, allEventMessageState,
+                                      assertionStatesLsb, assertionStatesMsb);
+diff --git a/storagehandler.cpp b/storagehandler.cpp
+index a44d25ff..c421a054 100644
+--- a/storagehandler.cpp
++++ b/storagehandler.cpp
+@@ -13,6 +13,7 @@
+ #include <fstream>
+ #include <sstream>
+ 
++#include "apphandler.hpp"
+ #include <algorithm>
+ #include <chrono>
+ #include <cstdio>
+@@ -867,6 +868,10 @@ ipmi::RspType<uint16_t, // FRU Inventory area size in bytes,
+     catch (const InternalFailure& e)
+     {
+         log<level::ERR>(e.what());
++
++        selfTestAnswerCode = IPMI_CMD_GET_SELF_TEST_CORRUPTED;
++        selfTestErrorCode |= IPMI_CMD_GET_SELF_TEST_BAD_FRU;
++
+         return ipmi::responseUnspecifiedError();
+     }
+ }
+@@ -925,6 +930,10 @@ ipmi::RspType<uint8_t,              // count returned
+     catch (const InternalFailure& e)
+     {
+         log<level::ERR>(e.what());
++
++        selfTestAnswerCode = IPMI_CMD_GET_SELF_TEST_CORRUPTED;
++        selfTestErrorCode |= IPMI_CMD_GET_SELF_TEST_BAD_FRU;
++
+         return ipmi::responseUnspecifiedError();
+     }
+ }
+@@ -951,6 +960,12 @@ ipmi::RspType<uint8_t,  // SDR version
+     uint16_t records =
+         ipmi::sensor::sensors.size() + frus.size() + entityRecords.size();
+ 
++    if(records == 0)
++    {
++        selfTestAnswerCode = IPMI_CMD_GET_SELF_TEST_CORRUPTED;
++        selfTestErrorCode |= IPMI_CMD_GET_SELF_TEST_SDR_EMPTY;
++    }
++
+     return ipmi::responseSuccess(sdrVersion, records, freeSpace,
+                                  additionTimestamp, deletionTimestamp,
+                                  operationSupport);

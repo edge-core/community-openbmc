@@ -1,0 +1,342 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright 2019 IBM Corp.
+
+/dts-v1/;
+
+#include "aspeed-g6.dtsi"
+#include <dt-bindings/gpio/aspeed-gpio.h>
+
+/ {
+	model = "AST2600-amx3200 BMC";
+	compatible = "aspeed,ast2600";
+
+	aliases {
+		serial4 = &uart5;
+		mmc0 = &emmc;
+		mmc1 = &sdhci0;
+		mmc2 = &sdhci1;
+	};
+
+	chosen {
+        stdout-path = &uart5;
+		bootargs = "console=ttyS4,115200n8 root=/dev/ram rw";
+	};
+
+	memory@80000000 {
+		device_type = "memory";
+		reg = <0x80000000 0x80000000>;
+	};
+
+	reserved-memory {
+		#address-cells = <1>;
+		#size-cells = <1>;
+		ranges;
+
+		gfx_memory: framebuffer {
+			size = <0x01000000>;
+			alignment = <0x01000000>;
+			compatible = "shared-dma-pool";
+			reusable;
+		};
+
+		video_engine_memory: video {
+			size = <0x04000000>;
+			alignment = <0x01000000>;
+			compatible = "shared-dma-pool";
+			reusable;
+		};
+
+		rvas_memory: rvas {
+			size = <0x04000000>;
+			alignment = <0x01000000>;
+			compatible = "shared-dma-pool";
+			reusable;
+		};
+
+		bmc_dev_memory: bmc_dev_memory {
+			size = <0x00100000>;
+			alignment = <0x00100000>;
+			compatible = "shared-dma-pool";
+			no-map;
+		};
+
+		ssp_memory: ssp_memory {
+			size = <0x02000000>;
+			alignment = <0x01000000>;
+			compatible = "shared-dma-pool";
+			no-map;
+		};
+	};
+};
+
+&peci0 {
+	status = "disabled";
+};
+
+&jtag1 {
+	status = "disabled";
+};
+
+&mac2 {
+	status = "okay";
+
+    use-ncsi;
+	phy-mode = "rmii";
+	pinctrl-names = "default";
+	pinctrl-0 = <&pinctrl_rmii3_default>;
+
+    clocks = <&syscon ASPEED_CLK_GATE_MAC3CLK>, 
+         <&syscon ASPEED_CLK_MAC3RCLK>; 
+    clock-names = "MACCLK", "RCLK";
+};
+
+&rtc {
+	status = "okay";
+};
+
+&fmc {
+	fmc-spi-user-mode;
+	status = "okay";
+
+	flash@0 {
+		status = "okay";
+		m25p,fast-read;
+		label = "bmc";
+		spi-max-frequency = <50000000>;
+		spi-tx-bus-width = <2>;
+		spi-rx-bus-width = <2>;
+		partitions {
+			compatible = "fixed-partitions";
+			#address-cells = <1>;
+			#size-cells = <1>;
+
+			u-boot@0 {
+				reg = <0x0 0xe0000>; // 896KB
+				label = "u-boot";
+			};
+
+			u-boot-env@e0000 {
+				reg = <0xe0000 0x20000>; // 128KB
+				label = "u-boot-env";
+			};
+
+			kernel@100000 {
+				reg = <0x100000 0xc00000>; // 12MB
+				label = "kernel";
+			};
+
+			rofs@d00000 {
+				reg = <0xd00000 0x2700000>; // 39MB
+				label = "rofs";
+			};
+
+			rwfs@3400000 {
+				reg = <0x3400000 0x400000>; // 4MB
+				label = "rwfs";
+			};
+		};
+	};
+
+	flash@1 {
+		status = "okay";
+		m25p,fast-read;
+		label = "alt-bmc";
+		spi-max-frequency = <50000000>;
+		spi-tx-bus-width = <2>;
+		spi-rx-bus-width = <2>;
+	};
+};
+
+&spi2 {
+	status = "okay";
+	pinctrl-names = "default";
+	pinctrl-0 = <&pinctrl_spi2_default>;
+
+	flash@0 {
+		status = "okay";
+		m25p,fast-read;
+		label = "bios";
+		spi-max-frequency = <19000000>;
+		spi-tx-bus-width = <2>;
+		spi-rx-bus-width = <2>;
+	};
+};
+
+&i2c0 {
+	status = "okay";
+
+	sys_fpga@60 {
+		compatible = "edge-core,ec_system_fpga";
+		reg = <0x60>;
+
+		leds {
+			led-compatible = "edge-core-fpga-leds";
+			identify: identify@1 {
+				reg = <0x28 0x0>;
+				shutdown-color = /bits/ 8 <1>;
+				active-low;
+			};
+			fan: fan@2 {
+				reg = <0x28 0x2>;
+				active-low;
+			};
+			diag: diag@3 {
+				reg = <0x28 0x4>;
+				active-low;
+			};
+			psu: psu@4 {
+				reg = <0x28 0x6>;
+				active-low;
+			};
+		};
+	};
+};
+
+&i2c1 {
+	status = "okay";
+
+	fancpld@33 {
+		compatible = "edge-core,ec_fan_cpld2";
+		reg = <0x33>;
+	};
+};
+
+&i2c2 {
+	status = "okay";
+
+	lm75_1@4a {
+		compatible = "nxp,lm75";
+		reg = <0x4a>;
+	};
+
+	lm75_2@4b {
+		compatible = "nxp,lm75";
+		reg = <0x4b>;
+	};
+
+	lm75_3@4d {
+		compatible = "nxp,lm75";
+		reg = <0x4d>;
+	};
+
+	lm75_4@4e {
+		compatible = "nxp,lm75";
+		reg = <0x4e>;
+	};
+};
+
+&i2c4 {
+	status = "okay";
+
+	ucd9090@34 {
+		compatible = "ti,ucd9000";
+		reg = <0x34>;
+	};
+};
+
+&i2c5 {
+	status = "okay";
+
+};
+
+&i2c6 {
+	status = "okay";
+
+	psu_1@58 {
+		compatible = "ec-common-psu";
+		reg = <0x58>;
+	};
+
+	eepromPSU1@50 {
+		compatible = "atmel,24c02";
+		reg = <0x50>;
+	};
+};
+
+&i2c7 {
+	status = "okay";
+
+	psu_2@58 {
+		compatible = "ec-common-psu";
+		reg = <0x58>;
+	};
+
+	eepromPSU2@50 {
+		compatible = "atmel,24c02";
+		reg = <0x50>;
+	};
+};
+
+&i2c8 {
+	status = "okay";
+    
+	eeprom@50 {
+		compatible = "atmel,24c512";
+		reg = <0x50>;
+	};
+};
+
+&i2c9 {
+	status = "okay";
+};
+
+&mac2 {
+	status = "okay";
+
+	use-ncsi;
+	pinctrl-names = "default";
+	pinctrl-0 = <&pinctrl_rmii3_default>;
+	clocks = <&syscon ASPEED_CLK_GATE_MAC3CLK>,
+	                <&syscon ASPEED_CLK_MAC3RCLK>;
+	clock-names = "MACCLK", "RCLK";
+	phy-mode = "rmii";
+};
+
+&uart1 {
+	status = "okay";
+};
+
+&uart2 {
+	status = "okay";
+};
+
+&uart5 {
+	status = "okay";
+};
+
+&lpc_ctrl {
+	status = "okay";
+};
+
+&lpc_snoop {
+	status = "okay";
+	snoop-ports = <0x80>;
+};
+
+&wdt1 {
+	status = "okay";
+};
+
+&wdt2 {
+	status = "okay";
+};
+
+&pinctrl {
+	/* Hog these as no driver is probed for the entire LPC block */
+	pinctrl-names = "default";
+	pinctrl-0 = <&pinctrl_lpc_default>,
+		    <&pinctrl_lsirq_default>;
+};
+
+&kcs3 {
+	status = "okay";
+	kcs_addr = <0xca2>;
+};
+
+&vhub {
+	status = "okay";
+};
+
+&jtag1 {
+	status = "okay";
+};

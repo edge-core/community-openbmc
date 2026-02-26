@@ -1,0 +1,47 @@
+#!/bin/bash
+#
+# Copyright 2021-present Accton. All Rights Reserved.
+#
+# This program file is free software; you can redistribute it and/or modify it
+# under the terms of the GNU General Public License as published by the
+# Free Software Foundation; version 2 of the License.
+#
+# This program is distributed in the hope that it will be useful, but WITHOUT
+# ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or
+# FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License
+# for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with this program in a file named COPYING; if not, write to the
+# Free Software Foundation, Inc.,
+# 51 Franklin Street, Fifth Floor,
+# Boston, MA 02110-1301 USA
+#
+
+CPUCPLD_SYSFS_DIR="/sys/bus/i2c/devices/3-0065/hwmon/hwmon*"
+
+bios_boot_info() {
+    local spi_cs
+    local bios_spi
+
+    spi_cs=$(cat "$CPUCPLD_SYSFS_DIR"/spi_cs 2> /dev/null)
+    if [ "$spi_cs" = "" ]; then
+        spi_cs=$(i2cget -f -y 3 0x65 0x2 2> /dev/null)
+        if [ "$spi_cs" != "" ]; then
+            spi_cs=$(((spi_cs >> 4) & 0x1))
+        fi
+    fi
+
+    if [ "$spi_cs" = "$((0x1))" ]; then
+        bios_spi="Master Flash"
+    elif [ "$spi_cs" = "$((0x0))" ]; then
+        bios_spi="Slave Flash"
+    else
+        bios_spi="Unknown"
+    fi
+    echo >&2 "Current Boot Code Source: $bios_spi"
+}
+
+bios_boot_from() {
+    return 0
+}

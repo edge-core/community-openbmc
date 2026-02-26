@@ -1,0 +1,758 @@
+diff --git a/frug.c b/frug.c
+index b2eb323..9295256 100644
+--- a/frug.c
++++ b/frug.c
+@@ -2,6 +2,7 @@
+  *  @brief FRU information encoding functions
+  */
+ 
++#include <stdbool.h>
+ #include "frug.h"
+ #include "smbios.h"
+ #include <stdio.h>
+@@ -174,7 +175,43 @@ static fru_field_t *fru_encode_6bit(const unsigned char *s /**< [in] Input strin
+ 
+     return out;
+ }
++/* 2020/12/28@Michael_Shih
++ * Decode board area: Board Manufacturer, Board Product Name,
++ *                    Board Serial Number, Board Part Number
++ *      product area: Manufacturer Name, Product Name,
++ *                    Product Part/Model Number, Product Version, Product Serial Number
++ */
++unsigned char *decode_fru_data_without_free(uint8_t* fruData, int *data_len)
++{
++    int type=-1, len=0;
++    uint8_t typelen[1] = {0};
++    unsigned char * out;
++    memcpy(typelen, fruData, sizeof(uint8_t));
++
++    out = malloc(FRU_FIELDDATALEN(typelen[0]) + 1);
++    if (!out) return NULL;
+ 
++    type= (typelen[0] >> 6) & 0x3;
++    len = typelen[0] & 0x3F;
++
++    switch(type) { /*7:6 - type code*/
++        case 0x00: /*00b: binary or unspecified*/
++            break;
++        case 0x01: /*11b: BCD plus*/
++            break;
++        case 0x02: /*11b: 6-bit ASCII, packed*/
++            break;
++        case 0x03: /*11b: 8-bit ASCII + Latin 1*/
++            memcpy(out, &((uint8_t*)fruData)[1], sizeof(uint8_t)*len);
++            out[len] = 0; /* Terminate the string*/
++            break;
++        default:
++            break;
++    }
++    *data_len = len;
++
++    return out;
++}
+ 
+ /**
+  * Allocate a buffer and encode that data as per FRU specification
+@@ -675,6 +712,7 @@ fru_product_area_t * fru_product_info(const fru_exploded_product_t *product) ///
+ 
+     return out;
+ }
++
+ /**
+  * Create a FRU information file.
+  *
+@@ -766,6 +804,62 @@ fru_t * fru_create(fru_area_t area[FRU_MAX_AREAS], size_t *size)
+     return out;
+ }
+ 
++/* 2020/12/28@Michael Shih
++ * Prepare board area data, product area data and create FRU bytes.
++ */
++fru_t * gen_FruData(bool has_board, bool has_product,
++                const fru_exploded_board_t board,
++                const fru_exploded_product_t product, size_t *blks)
++{
++    fru_t *fru;
++    size_t block_no;
++
++    fru_area_t areas[FRU_MAX_AREAS] = {
++        { .atype = FRU_INTERNAL_USE },
++        { .atype = FRU_CHASSIS_INFO },
++        { .atype = FRU_BOARD_INFO, },
++        { .atype = FRU_PRODUCT_INFO, },
++        { .atype = FRU_MULTIRECORD }
++    };
++
++    if (has_board) {
++        int e;
++        fru_board_area_t *bi = NULL;
++
++        DEBUG("FRU file will have a board information area");
++
++        bi = fru_board_info(&board);
++        e = errno;
++
++        if (bi)
++            areas[FRU_BOARD_INFO].data = bi;
++        else {
++            errno = e;
++            DEBUG("Error allocating a board info area\n");
++        }
++    }
++
++    if (has_product) {
++        int e;
++        fru_product_area_t *pi = NULL;
++
++        pi = fru_product_info(&product);
++
++        e = errno;
++
++        if (pi)
++            areas[FRU_PRODUCT_INFO].data = pi;
++        else {
++            errno = e;
++            DEBUG("Error allocating a product info area.\n");
++        }
++    }
++
++    fru = fru_create(areas, &block_no); //ex: block_no=5 (= 40bypes)
++    *blks = block_no;
++
++    return fru;
++}
+ 
+ #ifdef __STANDALONE__
+ 
+diff --git a/frug.h b/frug.h
+index 17c7dc8..086de58 100644
+--- a/frug.h
++++ b/frug.h
+@@ -236,6 +236,10 @@ fru_product_area_t * fru_product_info(const fru_exploded_product_t *product);
+ fru_field_t * fru_encode_data(int len, const uint8_t *data);
+ fru_t * fru_create(fru_area_t area[FRU_MAX_AREAS], size_t *size);
+ 
++fru_t * gen_FruData(bool has_broad, bool has_product,
++                const fru_exploded_board_t board,
++                const fru_exploded_product_t product, size_t *blks);
++unsigned char *decode_fru_data_without_free(uint8_t* fruData, int *data_len);
+ 
+ #ifdef __cplusplus
+ }
+diff --git a/tlv.cpp b/tlv.cpp
+index b31b82d..81e86d8 100644
+--- a/tlv.cpp
++++ b/tlv.cpp
+@@ -246,7 +246,8 @@ long hex2byte(const char *hex) {
+ 
+ 	return ((hi << 4) | lo);
+ }
+-	
++
++#if 0
+ static fru_field_t * fru_encode_custom_binary_field(const char *hexstr, int len)
+ {
+ 	fru_field_t *rec;
+@@ -259,6 +260,7 @@ static fru_field_t * fru_encode_custom_binary_field(const char *hexstr, int len)
+ 
+ 	return rec;
+ }
++#endif
+ 
+ bool datestr_to_tv(const char *datestr, struct timeval *tv)
+ {
+@@ -286,14 +288,14 @@ size_t tlv2Fru(uint8_t* fruData, const size_t dataLen)
+ {
+     int tlv_end;
+     int curr_tlv;
+-	size_t nuLen = 0;
+-	tlv_info_t onie_info;
++    size_t nuLen = 0;
++    tlv_info_t onie_info;
+     tlvinfo_header_t* data_hdr = (tlvinfo_header_t *) fruData;
+     tlvinfo_tlv_t* data_tlv;
+ 
+-	/******** Parse TLVinfo **********/	
++    /******** Parse TLVinfo **********/
+     if (!checksum_validate__(fruData)) {
+-        log<level::ERR>("Data is not in TlvInfo format");	
++        log<level::ERR>("Data is not in TlvInfo format");
+         return 0;
+     }
+     curr_tlv = sizeof(tlvinfo_header_t);
+@@ -301,129 +303,70 @@ size_t tlv2Fru(uint8_t* fruData, const size_t dataLen)
+     while (curr_tlv < tlv_end) {
+         data_tlv = (tlvinfo_tlv_t *) &fruData[curr_tlv];
+         if (!is_valid_tlv__(data_tlv)) {
+-	        log<level::ERR>("Data invalid TLV field starting ", 
+-							entry("at offset %d", curr_tlv));			
++            log<level::ERR>("Data invalid TLV field starting ",
++                            entry("at offset %d", curr_tlv));
+             return 0;
+         }
+         decode_tlv__(onie_info, data_tlv);
+         curr_tlv += sizeof(tlvinfo_tlv_t) + data_tlv->length;
+     }
+ 
+-	if (debug_level) {
+-		tlv_show(onie_info);
+-	}
++    if (debug_level) {
++        tlv_show(onie_info);
++    }
+ 
+-	/******** fruGen **********/
+-	{
+-		fru_t *fru;		
+-		size_t blks;
+-
+-        fru_area_t areas[FRU_MAX_AREAS] = {
+-                { .atype = FRU_INTERNAL_USE },
+-                { .atype = FRU_CHASSIS_INFO },
+-                { .atype = FRU_BOARD_INFO, },
+-                { .atype = FRU_PRODUCT_INFO, },
+-                { .atype = FRU_MULTIRECORD }
+-        };
+-
+-		bool has_board    = true,
+-		     has_product  = true;
+-
+-		fru_exploded_board_t board = { 0};
+-		board.lang = LANG_ENGLISH;
+-		fru_exploded_product_t product = { 0};
+-		product.lang = LANG_ENGLISH;
+-
+-		/*listed in the order of TLV type codes.*/
+-		strncpy((char*)product.pname, onie_info.product_name.c_str(), FRU_FIELDMAXLEN);
+-		strncpy((char*)product.pn, onie_info.part_number.c_str(), FRU_FIELDMAXLEN);
+-		strncpy((char*)product.serial, onie_info.serial_number.c_str(), FRU_FIELDMAXLEN);
+-		strncpy((char*)product.ver, onie_info.label_revision.c_str(), FRU_FIELDMAXLEN);
+-		strncpy((char*)board.pname, onie_info.platform_name.c_str(), FRU_FIELDMAXLEN);
+-		strncpy((char*)board.mfg, onie_info.manufacturer.c_str(), FRU_FIELDMAXLEN);		
+-		strncpy((char*)product.mfg, onie_info.vendor.c_str(), FRU_FIELDMAXLEN);	
+-		strncpy((char*)product.atag, onie_info.service_tag.c_str(), FRU_FIELDMAXLEN);
+-
+-		const char *date = onie_info.manufacture_date.c_str();
+-		
+-		if (!datestr_to_tv(date, &board.tv)) {
+-		        log<level::ERR>("Invalid board date/time format", 
+-								entry("%s", date));
+-			std::memset(&board.tv, 0, sizeof(board.tv));		
+-		}
+-
+-		if (has_board) {		
+-			int e;
+-			fru_board_area_t *bi = NULL;
+-
+-			debug(1, "FRU file will have a board information area");
+-			
+-			/*Put MAC address info Custom Field*/
+-			uint8_t  null_mac[sizeof(onie_info.mac)] = {0};			
+-			if (std::memcmp(onie_info.mac, null_mac, sizeof(onie_info.mac))) {
+-				fru_reclist_t *custptr;
+-				fru_reclist_t **custom = &board.cust;
+-				
+-				custptr = add_reclist(custom);
+-				custptr->rec = fru_encode_custom_binary_field((const char *)onie_info.mac, sizeof(onie_info.mac));
+-
+-				if (!custptr->rec) {
+-					fatal("Failed to encode custom field. Memory allocation or field length problem.");
+-				}
+-			}
+-
+-			bi = fru_board_info(&board);
+-			e = errno;
+-			free_reclist(board.cust);
+-
+-			if (bi)
+-				areas[FRU_BOARD_INFO].data = bi;
+-			else {
+-				errno = e;
+-				debug(1,"Error allocating a board info area\n");
+-			}
+-		}
+-
+-		if (has_product) {
+-			int e;
+-			fru_product_area_t *pi = NULL;
+-			
+-			debug(1, "FRU file will have a product information area");
+-			debug(3, "Product information area's custom field list is %p", product.cust);
+-			pi = fru_product_info(&product);
+-
+-			e = errno;
+-			free_reclist(product.cust);
+-
+-			if (pi)
+-				areas[FRU_PRODUCT_INFO].data = pi;
+-			else {
+-				errno = e;
+-				fatal("Error allocating a product info area: %m");
+-			}
+-		}
+-		
+-			
+-		fru = fru_create(areas, &blks);
+-		nuLen = FRU_BYTES(blks);	
+-		if (!fru) {
+-			fatal("Error allocating a FRU file buffer: %m");
+-		}
+-		
+-		if (debug_level) {
+-			std::cout << "FRU size: " << nuLen <<"::::" << std::endl;	
+-			uint8_t* fru_u8p = (uint8_t*)fru;
+-			for (size_t i=0; i<nuLen; ++i) {
+-				if ((i%8) == 0)  std::cout << " ";	
+-				if ((i%16) == 0)  std::cout << std::endl;			
+-				std::printf("%02x ", fru_u8p[i]);
+-			}		
+-			std::cout << std::endl;	
+-		}
+-	    std::memcpy(fruData, (uint8_t*)fru, nuLen);	
+-	}
+-		
+-	return nuLen;
++    /******** fruGen **********/
++    {
++        fru_t *fru;
++        size_t blks;
++
++        bool has_board    = true,
++             has_product  = true;
++
++        fru_exploded_board_t board = { 0};
++        board.lang = LANG_ENGLISH;
++        fru_exploded_product_t product = { 0};
++        product.lang = LANG_ENGLISH;
++
++        /*listed in the order of TLV type codes.*/
++        strncpy((char*)product.pname, onie_info.product_name.c_str(), FRU_FIELDMAXLEN);
++        strncpy((char*)product.pn, onie_info.part_number.c_str(), FRU_FIELDMAXLEN);
++        strncpy((char*)product.serial, onie_info.serial_number.c_str(), FRU_FIELDMAXLEN);
++        strncpy((char*)product.ver, onie_info.label_revision.c_str(), FRU_FIELDMAXLEN);
++        strncpy((char*)board.pname, onie_info.platform_name.c_str(), FRU_FIELDMAXLEN);
++        strncpy((char*)board.mfg, onie_info.manufacturer.c_str(), FRU_FIELDMAXLEN);
++        strncpy((char*)product.mfg, onie_info.vendor.c_str(), FRU_FIELDMAXLEN);
++        strncpy((char*)product.atag, onie_info.service_tag.c_str(), FRU_FIELDMAXLEN);
++
++        const char *date = onie_info.manufacture_date.c_str();
++
++        if (!datestr_to_tv(date, &board.tv)) {
++                log<level::ERR>("Invalid board date/time format",
++                                entry("%s", date));
++            std::memset(&board.tv, 0, sizeof(board.tv));
++        }
++
++        fru = gen_FruData(has_board, has_product, board, product, &blks);
++
++        nuLen = FRU_BYTES(blks);
++        if (!fru) {
++            fatal("Error allocating a FRU file buffer: %m");
++        }
++
++        if (debug_level) {
++            std::cout << "FRU size: " << nuLen <<"::::" << std::endl;
++            uint8_t* fru_u8p = (uint8_t*)fru;
++            for (size_t i=0; i<nuLen; ++i) {
++                if ((i%8) == 0)  std::cout << " ";
++                if ((i%16) == 0)  std::cout << std::endl;
++                std::printf("%02x ", fru_u8p[i]);
++            }
++            std::cout << std::endl;
++        }
++        std::memcpy(fruData, (uint8_t*)fru, nuLen);
++    }
++
++    return nuLen;
+ }
+ 
+ 
+diff --git a/tlv.hpp b/tlv.hpp
+index 971ed18..e2f3b2a 100644
+--- a/tlv.hpp
++++ b/tlv.hpp
+@@ -75,4 +75,5 @@ typedef struct tlv_info_s {
+ 
+ bool isTLV(const uint8_t* fruData, const size_t dataLen);
+ size_t tlv2Fru(uint8_t* data, const size_t dataLen);
++bool datestr_to_tv(const char *datestr, struct timeval *tv);
+ 
+diff --git a/writefrudata.cpp b/writefrudata.cpp
+index 38b22e6..b543651 100644
+--- a/writefrudata.cpp
++++ b/writefrudata.cpp
+@@ -11,6 +11,7 @@
+ #include <cstdio>
+ #include <cstring>
+ #include <exception>
++#include <dirent.h>
+ #include <fstream>
+ #include <iostream>
+ #include <map>
+@@ -477,6 +478,158 @@ bool removeInvalidArea(const std::unique_ptr<IPMIFruArea>& fruArea)
+     return false;
+ }
+ 
++/* 2020/12/29@Michael_Shih
++ * Update a value on fruData
++ * @param[in] fruData - pointer to the FRU bytes
++ * @param[in] dataLen - the length of the FRU data
++ * @param[in] fruAreaVec - the FRU area vector to update
++ */
++size_t updateValue_to_FruData(uint8_t* fruData, const size_t dataLen, int update_option, char * value)
++{
++    int rc = -1;
++    size_t blks;
++    size_t nuLen = 0;
++    unsigned char * out;
++    uint8_t *fru_data_ptr = NULL;
++    fru_t *fru;
++
++    int i;
++    int data_length;
++
++    fru_area_option_t board_area[UPDATE_BOARD_MAX] = {0};
++    fru_area_option_t product_area[UPDATE_PROD_MAX] = {0};
++
++    bool has_board    = true,
++         has_product  = true;
++
++    fru_exploded_board_t board = { 0 };
++        board.lang = LANG_ENGLISH;
++    fru_exploded_product_t product = { 0 };
++        product.lang = LANG_ENGLISH;
++
++    for (uint8_t fruEntry = IPMI_FRU_INTERNAL_OFFSET;
++         fruEntry < (sizeof(struct common_header) - 2); fruEntry++)
++    {
++        rc = -1;
++        // Area offset record in Common header.
++        size_t areaOffset = fruData[fruEntry] * IPMI_EIGHT_BYTES;
++
++        if (areaOffset && (dataLen < (areaOffset + 2))) /*areaOffset + 2 record: Area length*/
++        {
++            log<level::ERR>("FRU file is incomplete",
++                            entry("SIZE=%d", dataLen));
++            return rc;
++        }
++        else if (areaOffset)
++        {
++            // Read 2 bytes to know the actual size of area.
++            uint8_t areaHeader[2] = {0};
++
++            std::memcpy(areaHeader, &((uint8_t*)fruData)[areaOffset],
++                        sizeof(areaHeader));
++
++            // Size of this area will be the 2nd byte in the FRU area header.
++            size_t areaLen = areaHeader[1] * IPMI_EIGHT_BYTES;
++            uint8_t areaData[areaLen] = {0};
++
++            log<level::DEBUG>("FRU Data", entry("SIZE=%d", dataLen),
++                              entry("AREA OFFSET=%d", areaOffset),
++                              entry("AREA_SIZE=%d", areaLen));
++
++            if (dataLen < (areaLen + areaOffset))
++            {
++                log<level::ERR>("Incomplete FRU file",
++                                entry("SIZE=%d", dataLen));
++                return rc;
++            }
++
++
++            // Save off the data.
++            std::memcpy(areaData, &((uint8_t*)fruData)[areaOffset], areaLen);
++
++            if(fruEntry==IPMI_FRU_BOARD_OFFSET) //save (pre) board data and set new value
++            {
++                fru_data_ptr = (uint8_t*)(areaData+3); // header 3 bytes
++                if(update_option == UPDATE_BOARD_DATE)
++                {
++                    if (!datestr_to_tv(value, &board.tv)) {
++                        log<level::ERR>("Invalid board date/time format",
++                                entry("%s", value));
++                        std::memset(&board.tv, 0, sizeof(board.tv));
++                    }
++                } else {
++                    int tv_1996_tv_sec = 820454400;
++                    board.tv.tv_sec = ( (fru_data_ptr[2] << 16) |
++                                        (fru_data_ptr[1] << 8) |
++                                        (fru_data_ptr[0]) )*60 + tv_1996_tv_sec;
++                }
++
++                data_length =3; // mfg.date = 3 bytes
++                fru_data_ptr = (uint8_t*)(fru_data_ptr+(data_length));
++
++                for( i=1; i < UPDATE_BOARD_MAX ; i++ ) {
++                    /*parsing data*/
++                    out = decode_fru_data_without_free(fru_data_ptr, &data_length);
++
++                    if( i == update_option ) { //set new data
++                        strncpy((char *)board_area[i].value, (char *)value, strlen(value)+1);
++                    }
++                    else {
++                        if( data_length != 0 ) { //storge old data
++                            strncpy((char *)board_area[i].value, (char *)out, data_length+1);
++                        }
++                    }
++                    free(out);
++
++                    /*next value*/
++                    fru_data_ptr = (uint8_t*)(fru_data_ptr+1+(data_length));
++                }
++                strncpy((char *)board.mfg, board_area[1].value, strlen(board_area[1].value)+1);
++                strncpy((char *)board.pname, board_area[2].value, strlen(board_area[2].value)+1);
++                strncpy((char *)board.serial, board_area[3].value, strlen(board_area[3].value)+1);
++                strncpy((char *)board.pn, board_area[4].value, strlen(board_area[4].value)+1);
++            }
++            if(fruEntry==IPMI_FRU_PRODUCT_OFFSET) //save (pre) prosuct data and set new value
++            {
++                update_option -= UPDATE_PROD_BASE;
++                fru_data_ptr = (uint8_t*)(areaData+3); // header 3 bytes
++
++                for( i=0 ; i < (UPDATE_PROD_MAX - UPDATE_PROD_BASE) ; i++ ) {
++                    /*parsing data*/
++                    out = decode_fru_data_without_free(fru_data_ptr, &data_length);
++
++                    if( i == update_option ) { //set new data
++                        strncpy((char *)product_area[i].value, (char *)value, strlen(value)+1);
++                    }
++                    else {
++                        if( data_length != 0 ) { //storge old data
++                            strncpy((char *)product_area[i].value, (char *)out, data_length+1);
++                        }
++                    }
++                    free(out);
++
++                    /*next value*/
++                    fru_data_ptr = (uint8_t*)(fru_data_ptr+1+(data_length));
++                }
++                strncpy((char *)product.mfg, product_area[0].value, strlen(product_area[0].value)+1);
++                strncpy((char *)product.pname ,product_area[1].value, strlen(product_area[1].value)+1);
++                strncpy((char *)product.pn ,product_area[2].value, strlen(product_area[2].value)+1);
++                strncpy((char *)product.ver ,product_area[3].value, strlen(product_area[3].value)+1);
++                strncpy((char *)product.serial ,product_area[4].value, strlen(product_area[4].value)+1);
++            }
++
++        }
++    }
++
++    // Not all the fields will be populated in a FRU data. Mostly all cases will
++    // not have more than 2 or 3.
++    fru = gen_FruData(has_board, has_product, board, product, &blks);
++    nuLen = FRU_BYTES(blks);
++    std::memcpy(fruData, (uint8_t*)fru, nuLen);
++
++    return nuLen;
++}
++
+ /**
+  * Populates various FRU areas.
+  *
+@@ -564,79 +717,121 @@ int ipmiValidateCommonHeader(const uint8_t* fruData, const size_t dataLen)
+     return EXIT_SUCCESS;
+ }
+ 
++/*
++ * New fruid: create frudata and store in FruAreaVector,
++ * and update to inventory(dbus: /xyz/openbmc_project/inventory).
++ */
++size_t create_empty_fru(uint8_t *fruData, const uint8_t fruid,
++                        sdbusplus::bus_t& bus, const bool bmcOnlyFru)
++{
++    size_t blks;
++    size_t nuLen = 0;
++    fru_t *fru;
++
++    bool has_board    = true,
++         has_product  = true;
++
++    fru_exploded_board_t board = { 0 };
++        board.lang = LANG_ENGLISH;
++    fru_exploded_product_t product = { 0 };
++        product.lang = LANG_ENGLISH;
++
++    fru = gen_FruData(has_board, has_product, board, product, &blks);
++    nuLen = FRU_BYTES(blks);
++    std::memcpy(fruData, (uint8_t*)fru, nuLen);
++
++    return nuLen;
++}
++
+ int validateFRUArea(const uint8_t fruid, const char* fruFilename,
+                     sdbusplus::bus_t& bus, const bool bmcOnlyFru)
+ {
+     size_t dataLen = 0;
+     size_t bytesRead = 0;
++    size_t nulen = 0;
+     int rc = -1;
++    uint8_t fruData[4096] = {0};
++    FILE* fruFilePointer = NULL;
+ 
+     // Vector that holds individual IPMI FRU AREAs. Although MULTI and INTERNAL
+     // are not used, keeping it here for completeness.
+     FruAreaVector fruAreaVec;
+ 
+     for (uint8_t fruEntry = IPMI_FRU_INTERNAL_OFFSET;
+-         fruEntry < (sizeof(struct common_header) - 2); fruEntry++)
++             fruEntry < (sizeof(struct common_header) - 2); fruEntry++)
+     {
+         // Create an object and push onto a vector.
+         std::unique_ptr<IPMIFruArea> fruArea = std::make_unique<IPMIFruArea>(
+             fruid, getFruAreaType(fruEntry), bmcOnlyFru);
+ 
+         // Physically being present
+-        bool present = access(fruFilename, F_OK) == 0;
+-        fruArea->setPresent(present);
+-
++        if( strlen(fruFilename) == 0 ) /*fruFilename is NULL*/
++        {
++            fruArea->setPresent(true);
++        }
++        else /*fruFilename is exist*/
++        {
++            bool present = access(fruFilename, F_OK) == 0;
++            fruArea->setPresent(present);
++        }
+         fruAreaVec.emplace_back(std::move(fruArea));
+     }
+ 
+-    FILE* fruFilePointer = std::fopen(fruFilename, "rb");
+-    if (fruFilePointer == NULL)
++    if( strlen(fruFilename) == 0 ) /*fruFilename is NULL*/
+     {
+-        log<level::ERR>("Unable to open FRU file",
+-                        entry("FILE=%s", fruFilename),
+-                        entry("ERRNO=%s", std::strerror(errno)));
+-        return cleanupError(fruFilePointer, fruAreaVec);
++        nulen = create_empty_fru(fruData, fruid, bus, bmcOnlyFru);
++        dataLen = nulen;
+     }
+-
+-    // Get the size of the file to see if it meets minimum requirement
+-    if (std::fseek(fruFilePointer, 0, SEEK_END))
++    else /*fruFilename is exist*/
+     {
+-        log<level::ERR>("Unable to seek FRU file",
+-                        entry("FILE=%s", fruFilename),
+-                        entry("ERRNO=%s", std::strerror(errno)));
+-        return cleanupError(fruFilePointer, fruAreaVec);
+-    }
++        fruFilePointer = std::fopen(fruFilename, "rb");
++        if (fruFilePointer == NULL)
++        {
++            log<level::ERR>("Unable to open FRU file",
++                            entry("FILE=%s", fruFilename),
++                            entry("ERRNO=%s", std::strerror(errno)));
++            return cleanupError(fruFilePointer, fruAreaVec);
++        }
+ 
+-    // Allocate a buffer to hold entire file content
+-    dataLen = std::ftell(fruFilePointer);
+-    uint8_t fruData[dataLen] = {0};
++        // Get the size of the file to see if it meets minimum requirement
++        if (std::fseek(fruFilePointer, 0, SEEK_END))
++        {
++            log<level::ERR>("Unable to seek FRU file",
++                            entry("FILE=%s", fruFilename),
++                            entry("ERRNO=%s", std::strerror(errno)));
++            return cleanupError(fruFilePointer, fruAreaVec);
++        }
+ 
+-    std::rewind(fruFilePointer);
+-    bytesRead = std::fread(fruData, dataLen, 1, fruFilePointer);
+-    if (bytesRead != 1)
+-    {
+-        log<level::ERR>("Failed reading FRU data.",
+-                        entry("BYTESREAD=%d", bytesRead),
+-                        entry("ERRNO=%s", std::strerror(errno)));
+-        return cleanupError(fruFilePointer, fruAreaVec);
+-    }
++        // Allocate a buffer to hold entire file content
++        dataLen = std::ftell(fruFilePointer);
+ 
+-    // We are done reading.
+-    std::fclose(fruFilePointer);
+-    fruFilePointer = NULL;
++        std::rewind(fruFilePointer);
++        bytesRead = std::fread(fruData, dataLen, 1, fruFilePointer);
++        if (bytesRead != 1)
++        {
++            log<level::ERR>("Failed reading FRU data.",
++                            entry("BYTESREAD=%d", bytesRead),
++                            entry("ERRNO=%s", std::strerror(errno)));
++            return cleanupError(fruFilePointer, fruAreaVec);
++        }
+ 
+-    if (isTLV(fruData, dataLen))
+-    {
+-		size_t nulen = tlv2Fru(fruData, dataLen);
++        // We are done reading.
++        std::fclose(fruFilePointer);
++        fruFilePointer = NULL;
+ 
+-		if (nulen > dataLen) {
+-	        log<level::ERR>("Convert TLV to FRU failed", 
+-							entry("sized:%d > %d", nulen, dataLen));
+-	        return cleanupError(fruFilePointer, fruAreaVec);
+-		} else {
+-			dataLen = nulen;
+-		}
+-    }
++        if (isTLV(fruData, dataLen))
++        {
++            nulen = tlv2Fru(fruData, dataLen);
++
++            if (nulen > dataLen) {
++                log<level::ERR>("Convert TLV to FRU failed",
++                                entry("sized:%d > %d", nulen, dataLen));
++                return cleanupError(fruFilePointer, fruAreaVec);
++            } else {
++                dataLen = nulen;
++            }
++        }
++    } /*end of else*/
+ 
+     rc = ipmiValidateCommonHeader(fruData, dataLen);
+     if (rc < 0)
+diff --git a/writefrudata.hpp b/writefrudata.hpp
+index cc5cef6..6f8626a 100644
+--- a/writefrudata.hpp
++++ b/writefrudata.hpp
+@@ -2,6 +2,10 @@
+ #define __IPMI_WRITE_FRU_DATA_H__
+ 
+ #include <sdbusplus/bus.hpp>
++#include "frug.h"
++
++#define SYSTEM_FRU_ID 0x0
++#define CPUBOARD_FRU_ID 0x1
+ 
+ // IPMI commands for Storage net functions.
+ enum ipmi_netfn_storage_cmds
+@@ -53,4 +57,25 @@ struct common_header
+ int validateFRUArea(const uint8_t fruid, const char* fruFilename,
+                     sdbusplus::bus_t& bus, const bool bmcOnlyFru);
+ 
++#define UPDATE_PROD_BASE 10
++
++typedef enum {
++    UPDATE_BOARD_DATE,
++    UPDATE_BOARD_MFG,
++    UPDATE_BOARD_PRODNAME,
++    UPDATE_BOARD_SERIAL,
++    UPDATE_BOARD_PARTNO,
++    UPDATE_BOARD_MAX,
++    UPDATE_PROD_MFG = UPDATE_PROD_BASE,
++    UPDATE_PROD_NAME,
++    UPDATE_PROD_MODELPN,
++    UPDATE_PROD_VERSION,
++    UPDATE_PROD_SERIAL,
++    UPDATE_PROD_MAX,
++} fru_update_opt_t;
++
++typedef struct fru_area_option_s {
++    char value[FRU_FIELDMAXARRAY];
++} fru_area_option_t;
++
+ #endif

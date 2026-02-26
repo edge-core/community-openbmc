@@ -1,0 +1,57 @@
+From 49ca70acdab879f65aa0a6c3d3ec298d60875e80 Mon Sep 17 00:00:00 2001
+From: simon_fan <simon_fan@accton.com>
+Date: Mon, 10 Mar 2025 16:02:50 +0800
+Subject: [PATCH] encode palette color to register
+
+---
+ physical.cpp | 18 +++++++++---------
+ 1 file changed, 9 insertions(+), 9 deletions(-)
+
+diff --git a/physical.cpp b/physical.cpp
+index ee91e34..14ea2bb 100644
+--- a/physical.cpp
++++ b/physical.cpp
+@@ -104,31 +104,31 @@ auto Physical::color(Palette palette) -> Palette
+     unsigned long value = 0;
+     switch( palette ){
+     case Palette::Blue:
+-        value = 1;
++        value = 0;
+         break;
+     case Palette::Green:
+-        value = 2;
++        value = 1;
+         break;
+     case Palette::Cyan:
+-        value = 3;
++        value = 0;
+         break;
+     case Palette::Red:
+-        value = 4;
++        value = 0;
+         break;
+     case Palette::Magenta:
+-        value = 5;
++        value = 0;
+         break;
+     case Palette::Yellow:
+-        value = 6;
++        value = 0;
+         break;
+     case Palette::White:
+-        value = 7;
++        value = 3;
+         break;
+     case Palette::Amber:
+-        value = 8;
++        value = 2;
+         break;
+     case Palette::Orange:
+-        value = 9;
++        value = 0;
+         break;
+     default:
+         break;
+-- 
+2.34.1
+

@@ -1,0 +1,91 @@
+{
+    "leds": [
+        {
+            "group": "enclosure_identify",
+            "members": [
+                {
+                    "Name": "identify",
+                    "Action": "Blink",
+                    "DutyOn": 50,
+                    "Period": 1000,
+                    "Color":  "Amber"
+                } 
+            ]
+        },
+        {
+            "group": "bmc_booted",
+            "members": [
+            ]
+        },
+        {
+            "group": "power_on",
+            "members": [
+            ]
+        },
+        {
+            "group": "bmc_booted_success",
+            "members": [
+                {
+                    "Name": "diag",
+                    "Action": "On",
+                    "Color":  "Green"
+                }
+            ]
+        },
+        {
+            "group": "bmc_booted_fault",
+            "members": [
+                {
+                    "Name": "diag",
+                    "Action": "On",
+                    "Color":  "Amber"
+                }
+	    ]
+        },
+        {
+            "group": "alarm_fault",
+            "members": [
+            ]
+        },
+        {
+            "group": "fan_normal",
+            "members": [
+                {
+                    "Name": "fan",
+                    "Action": "On",
+                    "Color":  "Green"
+                }
+            ]
+        },
+        {
+            "group": "fan_fault",
+            "members": [
+                {
+                    "Name": "fan",
+                    "Action": "On",
+                    "Color":  "Amber"
+                }
+            ]
+        },
+        {
+            "group": "psu_normal",
+            "members": [
+                {
+                    "Name": "psu",
+                    "Action": "On",
+                    "Color":  "Green"
+                }
+            ]
+        },
+        {
+            "group": "psu_fault",
+            "members": [
+                {
+                    "Name": "psu",
+                    "Action": "On",
+                    "Color":  "Amber"
+                }
+            ]
+        }
+    ]
+}

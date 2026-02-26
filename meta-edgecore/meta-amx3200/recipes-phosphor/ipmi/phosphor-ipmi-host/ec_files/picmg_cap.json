@@ -1,0 +1,9 @@
+{ 
+    "revision": 1,
+    "globalCapabilities": 0,
+    "upgrade_timeout": 60,
+    "selftest_timeout": 60,
+    "rollback_timeout": 60,
+    "inaccess_timeout": 60,
+    "component_present": 127
+}

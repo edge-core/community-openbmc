@@ -1,0 +1,107 @@
+diff --git a/Makefile.am b/Makefile.am
+index 39425bb..5d19eac 100644
+--- a/Makefile.am
++++ b/Makefile.am
+@@ -20,7 +20,8 @@ libwritefrudata_la_SOURCES = frup.cpp \
+ 	extra-properties-gen.cpp \
+ 	tlv.cpp \
+ 	crc32.c \
+-	frug.c
++	frug.c \
++	ec_fru_manager.cpp
+ 
+ libwritefrudata_la_LDFLAGS = $(SYSTEMD_LIBS) \
+	$(SDBUSPLUS_LIBS) \
+diff --git a/writefrudata.cpp b/writefrudata.cpp
+index ed2d4f0..d7d29af 100644
+--- a/writefrudata.cpp
++++ b/writefrudata.cpp
+@@ -21,6 +21,7 @@
+ #include <sstream>
+ #include <vector>
+ #include "tlv.hpp"
++#include "ec_fru_manager.hpp"
+ 
+ using namespace ipmi::vpd;
+ using namespace phosphor::logging;
+@@ -479,6 +480,40 @@ bool removeInvalidArea(const std::unique_ptr<IPMIFruArea>& fruArea)
+     return false;
+ }
+ 
++/* 2020/12/28@Michael_Shih
++ * Get fpga or cpucpld hwmon index,
++ * ex: fpga   : hwmon0 ==> return 0
++ *     cpucpld: hwmon1 ==> return 1
++ */
++static int get_hwmon_idx(int i2c_bus, int i2c_addr)
++{
++    char  path[80];
++    sprintf(path, SYS_I2C_DEV_PATH_FMT, i2c_bus, i2c_addr);
++    FILE *io = fopen(path, "r");
++    if( !io ){
++        return -1;
++    }
++    DIR  *dirPtr;
++    struct dirent *dir;
++    dirPtr = opendir(path);
++    int hwmIdx;
++    if( dirPtr ){
++        while ((dir = readdir(dirPtr)) != NULL){
++            if( strstr(dir->d_name, "hwmon") ){
++                sscanf(dir->d_name, "hwmon%d", &hwmIdx);
++                closedir(dirPtr);
++                fclose(io);
++                return hwmIdx;
++            }
++        }
++        closedir(dirPtr);
++        fclose(io);
++        return -1;
++    }
++    fclose(io);
++    return -1;
++}
++
+ /* 2020/12/29@Michael_Shih
+  * Update a value on fruData
+  * @param[in] fruData - pointer to the FRU bytes
+@@ -971,6 +1006,39 @@ int validateFRUArea(const uint8_t fruid, const char* fruFilename,
+         }
+     } /*end of else*/
+ 
++    int hwmon_idx = -1;
++    char hw_version[5] = {0};
++    /*board-date format: 05/13/2020 10:10:00
++     * ex: updateValue_to_FruData(fruData, dataLen, UPDATE_BOARD_DATE, (char *)"05/13/2020 10:10:00");
++     */
++    if(fruid == SYSTEM_FRU_ID)
++    {
++        hwmon_idx = get_hwmon_idx(fpga_i2c_bus, fpga_i2c_addr);
++        rc = get_hw_version(hwmon_idx, fruid, hw_version);
++        if (rc < 0) {
++            /*If failed to get value(from driver), do not need to return,
++              keep old value*/
++            log<level::ERR>("Get hw_version failed from FPGA sysfs: board_ver.");
++        } else {
++            /*Update product versiona*/
++            nulen = updateValue_to_FruData(fruData, dataLen, UPDATE_PROD_VERSION, hw_version);
++            dataLen = nulen;
++        }
++    }
++    if(fruid == CPUBOARD_FRU_ID)
++    {
++        hwmon_idx = get_hwmon_idx(cpucpld_i2c_bus, cpucpld_i2c_addr);
++        rc = get_hw_version(hwmon_idx, fruid, hw_version);
++        if (rc < 0) {
++            /*If failed to get value, do not need to return.*/
++            log<level::ERR>("Get hw_version failed from CPU CPLD sysfs: board_ver.");
++        } else {
++            /*Update product version*/
++            nulen = updateValue_to_FruData(fruData, dataLen, UPDATE_PROD_VERSION, hw_version);
++            dataLen = nulen;
++        }
++    }
++
+     rc = ipmiValidateCommonHeader(fruData, dataLen);
+     if (rc < 0)
+     {
