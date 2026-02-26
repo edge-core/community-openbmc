@@ -1,0 +1,1088 @@
+20:
+  entityID: 7
+  entityInstance: 1
+  multiplierM: 1
+  mutability: Mutability::Write|Mutability::Read
+  offsetB: -127
+  bExp: 0
+  path: /xyz/openbmc_project/sensors/temperature/LM75_0x4A
+  rExp: 0
+  readingType: readingData
+  scale: 0
+  sensorNamePattern: nameLeaf
+  sensorReadingType: 1
+  sensorType: 1
+  serviceInterface: org.freedesktop.DBus.Properties
+  unit: xyz.openbmc_project.Sensor.Value.Unit.DegreesC
+  interfaces:
+    xyz.openbmc_project.Sensor.Value:
+      Value:
+        Offsets:
+          255:
+            type: double
+
+21:
+  entityID: 7
+  entityInstance: 2
+  multiplierM: 1
+  mutability: Mutability::Write|Mutability::Read
+  offsetB: -127
+  bExp: 0
+  path: /xyz/openbmc_project/sensors/temperature/LM75_0x4B
+  rExp: 0
+  readingType: readingData
+  scale: 0
+  sensorNamePattern: nameLeaf
+  sensorReadingType: 1
+  sensorType: 1
+  serviceInterface: org.freedesktop.DBus.Properties
+  unit: xyz.openbmc_project.Sensor.Value.Unit.DegreesC
+  interfaces:
+    xyz.openbmc_project.Sensor.Value:
+      Value:
+        Offsets:
+          255:
+            type: double
+
+22:
+  entityID: 7
+  entityInstance: 3
+  multiplierM: 1
+  mutability: Mutability::Write|Mutability::Read
+  offsetB: -127
+  bExp: 0
+  path: /xyz/openbmc_project/sensors/temperature/LM75_0x4D
+  rExp: 0
+  readingType: readingData
+  scale: 0
+  sensorNamePattern: nameLeaf
+  sensorReadingType: 1
+  sensorType: 1
+  serviceInterface: org.freedesktop.DBus.Properties
+  unit: xyz.openbmc_project.Sensor.Value.Unit.DegreesC
+  interfaces:
+    xyz.openbmc_project.Sensor.Value:
+      Value:
+        Offsets:
+          255:
+            type: double
+
+23:
+  entityID: 7
+  entityInstance: 4
+  multiplierM: 1
+  mutability: Mutability::Write|Mutability::Read
+  offsetB: -127
+  bExp: 0
+  path: /xyz/openbmc_project/sensors/temperature/LM75_0x4E
+  rExp: 0
+  readingType: readingData
+  scale: 0
+  sensorNamePattern: nameLeaf
+  sensorReadingType: 1
+  sensorType: 1
+  serviceInterface: org.freedesktop.DBus.Properties
+  unit: xyz.openbmc_project.Sensor.Value.Unit.DegreesC
+  interfaces:
+    xyz.openbmc_project.Sensor.Value:
+      Value:
+        Offsets:
+          255:
+            type: double
+
+50:
+  entityID: 7
+  entityInstance: 5
+  multiplierM: 1
+  mutability: Mutability::Write|Mutability::Read
+  offsetB: -127
+  bExp: 0
+  path: /xyz/openbmc_project/sensors/temperature/SLED1_0x4C_PHY
+  rExp: 0
+  readingType: readingData
+  scale: 0
+  sensorNamePattern: nameLeaf
+  sensorReadingType: 1
+  sensorType: 1
+  serviceInterface: org.freedesktop.DBus.Properties
+  unit: xyz.openbmc_project.Sensor.Value.Unit.DegreesC
+  interfaces:
+    xyz.openbmc_project.Sensor.Value:
+      Value:
+        Offsets:
+          255:
+            type: double
+51:
+  entityID: 7
+  entityInstance: 6
+  multiplierM: 1
+  mutability: Mutability::Write|Mutability::Read
+  offsetB: -127
+  bExp: 0
+  path: /xyz/openbmc_project/sensors/temperature/SLED2_0x4C_PHY
+  rExp: 0
+  readingType: readingData
+  scale: 0
+  sensorNamePattern: nameLeaf
+  sensorReadingType: 1
+  sensorType: 1
+  serviceInterface: org.freedesktop.DBus.Properties
+  unit: xyz.openbmc_project.Sensor.Value.Unit.DegreesC
+  interfaces:
+    xyz.openbmc_project.Sensor.Value:
+      Value:
+        Offsets:
+          255:
+            type: double
+
+160:
+  entityID: 19
+  entityInstance: 1
+  sensorType: 0x02
+  path: /xyz/openbmc_project/sensors/voltage/P_Mon_Ch1
+  sensorReadingType: 0x01
+  multiplierM: 2
+  offsetB: 150
+  bExp: 1
+  rExp: -3
+  unit: xyz.openbmc_project.Sensor.Value.Unit.Volts
+  scale: 0
+  serviceInterface: org.freedesktop.DBus.Properties
+  readingType: readingData
+  sensorNamePattern: nameLeaf
+  interfaces:
+    xyz.openbmc_project.Sensor.Value:
+      Value:
+        Offsets:
+          255:
+            type: double
+161:
+  entityID: 19
+  entityInstance: 2
+  sensorType: 0x02
+  path: /xyz/openbmc_project/sensors/voltage/P_Mon_Ch2
+  sensorReadingType: 0x01
+  multiplierM: 5
+  offsetB: 440
+  bExp: 1
+  rExp: -3
+  unit: xyz.openbmc_project.Sensor.Value.Unit.Volts
+  scale: 0
+  serviceInterface: org.freedesktop.DBus.Properties
+  readingType: readingData
+  sensorNamePattern: nameLeaf
+  interfaces:
+    xyz.openbmc_project.Sensor.Value:
+      Value:
+        Offsets:
+          255:
+            type: double
+162:
+  entityID: 19
+  entityInstance: 3
+  sensorType: 0x02
+  path: /xyz/openbmc_project/sensors/voltage/P_Mon_Ch3
+  sensorReadingType: 0x01
+  multiplierM: 2
+  offsetB: 220
+  bExp: 1
+  rExp: -3
+  unit: xyz.openbmc_project.Sensor.Value.Unit.Volts
+  scale: 0
+  serviceInterface: org.freedesktop.DBus.Properties
+  readingType: readingData
+  sensorNamePattern: nameLeaf
+  interfaces:
+    xyz.openbmc_project.Sensor.Value:
+      Value:
+        Offsets:
+          255:
+            type: double
+163:
+  entityID: 19
+  entityInstance: 4
+  sensorType: 0x02
+  path: /xyz/openbmc_project/sensors/voltage/P_Mon_Ch4
+  sensorReadingType: 0x01
+  multiplierM: 2
+  offsetB: 88 
+  bExp: 1
+  rExp: -3
+  unit: xyz.openbmc_project.Sensor.Value.Unit.Volts
+  scale: 0
+  serviceInterface: org.freedesktop.DBus.Properties
+  readingType: readingData
+  sensorNamePattern: nameLeaf
+  interfaces:
+    xyz.openbmc_project.Sensor.Value:
+      Value:
+        Offsets:
+          255:
+            type: double
+164:
+  entityID: 19
+  entityInstance: 5
+  sensorType: 0x02
+  path: /xyz/openbmc_project/sensors/voltage/P_Mon_Ch5
+  sensorReadingType: 0x01
+  multiplierM: 2
+  offsetB: 90
+  bExp: 1
+  rExp: -2
+  unit: xyz.openbmc_project.Sensor.Value.Unit.Volts
+  scale: 0
+  serviceInterface: org.freedesktop.DBus.Properties
+  readingType: readingData
+  sensorNamePattern: nameLeaf
+  interfaces:
+    xyz.openbmc_project.Sensor.Value:
+      Value:
+        Offsets:
+          255:
+            type: double
+165:
+  entityID: 19
+  entityInstance: 6
+  sensorType: 0x02
+  path: /xyz/openbmc_project/sensors/voltage/P_Mon_Ch6
+  sensorReadingType: 0x01
+  multiplierM: 4
+  offsetB: 280
+  bExp: 1
+  rExp: -3
+  unit: xyz.openbmc_project.Sensor.Value.Unit.Volts
+  scale: 0
+  serviceInterface: org.freedesktop.DBus.Properties
+  readingType: readingData
+  sensorNamePattern: nameLeaf
+  interfaces:
+    xyz.openbmc_project.Sensor.Value:
+      Value:
+        Offsets:
+          255:
+            type: double
+166:
+  entityID: 19
+  entityInstance: 7
+  sensorType: 1
+  path: /xyz/openbmc_project/sensors/temperature/P_Mon_Temp
+  sensorReadingType: 1
+  multiplierM: 1
+  mutability: Mutability::Write|Mutability::Read
+  offsetB: -127
+  bExp: 0
+  rExp: 0
+  unit: xyz.openbmc_project.Sensor.Value.Unit.DegreesC
+  scale: 0
+  serviceInterface: org.freedesktop.DBus.Properties
+  readingType: readingData
+  sensorNamePattern: nameLeaf
+  interfaces:
+    xyz.openbmc_project.Sensor.Value:
+      Value:
+        Offsets:
+          255:
+            type: double
+
+196:
+  entityID: 0x0A
+  entityInstance: 21
+  sensorType: 0x08
+  sensorReadingType: 0x6F
+  scale: 3
+  # Inventory paths intentionally leave out the inventory root,
+  # /xyz/openbmc_project/inventory, because phosphor-inventory-manager
+  # adds that.
+  path: /xyz/openbmc_project/sensors/temperature/PSU1_Present
+  serviceInterface: org.freedesktop.DBus.Properties
+  readingType: readingData
+  sensorNamePattern: nameLeaf
+  interfaces:
+    xyz.openbmc_project.Sensor.Value:
+      Value:
+        Offsets:
+          0xFF:
+            type: double
+
+197:
+  entityID: 0x0A
+  entityInstance: 22
+  sensorType: 0x08
+  sensorReadingType: 0x6F
+  scale: 3
+  # Inventory paths intentionally leave out the inventory root,
+  # /xyz/openbmc_project/inventory, because phosphor-inventory-manager
+  # adds that.
+  path: /xyz/openbmc_project/sensors/temperature/PSU2_Present
+  serviceInterface: org.freedesktop.DBus.Properties
+  readingType: readingData
+  sensorNamePattern: nameLeaf
+  interfaces:
+    xyz.openbmc_project.Sensor.Value:
+      Value:
+        Offsets:
+          0xFF:
+            type: double
+
+198:
+  entityID: 0x0A
+  entityInstance: 23
+  sensorType: 0x08
+  sensorReadingType: 0x6F
+  scale: 3
+  # Inventory paths intentionally leave out the inventory root,
+  # /xyz/openbmc_project/inventory, because phosphor-inventory-manager
+  # adds that.
+  path: /xyz/openbmc_project/sensors/temperature/PSU1_STATUS
+  serviceInterface: org.freedesktop.DBus.Properties
+  readingType: readingData
+  sensorNamePattern: nameLeaf
+  interfaces:
+    xyz.openbmc_project.Sensor.Value:
+      Value:
+        Offsets:
+          0xFF:
+            type: double
+
+199:
+  entityID: 0x0A
+  entityInstance: 24
+  sensorType: 0x08
+  sensorReadingType: 0x6F
+  scale: 3
+  # Inventory paths intentionally leave out the inventory root,
+  # /xyz/openbmc_project/inventory, because phosphor-inventory-manager
+  # adds that.
+  path: /xyz/openbmc_project/sensors/temperature/PSU2_STATUS
+  serviceInterface: org.freedesktop.DBus.Properties
+  readingType: readingData
+  sensorNamePattern: nameLeaf
+  interfaces:
+    xyz.openbmc_project.Sensor.Value:
+      Value:
+        Offsets:
+          0xFF:
+            type: double
+
+200:
+  entityID: 10
+  entityInstance: 1
+  sensorType: 0x02
+  path: /xyz/openbmc_project/sensors/voltage/PSU1_VIN
+  sensorReadingType: 0x01
+  multiplierM: 1
+  offsetB: 80
+  bExp: 0
+  rExp: 0
+  unit: xyz.openbmc_project.Sensor.Value.Unit.Volts
+  scale: 0
+  linearization: 0x6F
+  serviceInterface: org.freedesktop.DBus.Properties
+  readingType: readingData
+  sensorNamePattern: nameLeaf
+  interfaces:
+    xyz.openbmc_project.Sensor.Value:
+      Value:
+        Offsets:
+          0xFF:
+            type: double
+201:
+  entityID: 10
+  entityInstance: 2
+  sensorType: 0x02
+  path: /xyz/openbmc_project/sensors/voltage/PSU1_VOUT
+  sensorReadingType: 0x01
+  multiplierM: 1
+  offsetB: 110
+  bExp: 1
+  rExp: -2
+  unit: xyz.openbmc_project.Sensor.Value.Unit.Volts
+  scale: 0
+  serviceInterface: org.freedesktop.DBus.Properties
+  readingType: readingData
+  sensorNamePattern: nameLeaf
+  interfaces:
+    xyz.openbmc_project.Sensor.Value:
+      Value:
+        Offsets:
+          0xFF:
+            type: double
+202:
+  entityID: 10
+  entityInstance: 3
+  sensorType: 0x03
+  path: /xyz/openbmc_project/sensors/current/PSU1_IIN
+  sensorReadingType: 0x01
+  multiplierM: 1
+  offsetB: 0
+  bExp: 0
+  rExp: -1
+  unit: xyz.openbmc_project.Sensor.Value.Unit.Amperes
+  scale: 0
+  serviceInterface: org.freedesktop.DBus.Properties
+  readingType: readingData
+  sensorNamePattern: nameLeaf
+  interfaces:
+    xyz.openbmc_project.Sensor.Value:
+      Value:
+        Offsets:
+          0xFF:
+            type: double
+203:
+  entityID: 10
+  entityInstance: 4
+  sensorType: 0x03
+  path: /xyz/openbmc_project/sensors/current/PSU1_IOUT
+  sensorReadingType: 0x01
+  multiplierM: 1
+  offsetB: 0
+  bExp: 0
+  rExp: 0
+  unit: xyz.openbmc_project.Sensor.Value.Unit.Amperes
+  scale: 0
+  serviceInterface: org.freedesktop.DBus.Properties
+  readingType: readingData
+  sensorNamePattern: nameLeaf
+  interfaces:
+    xyz.openbmc_project.Sensor.Value:
+      Value:
+        Offsets:
+          0xFF:
+            type: double
+204:
+  entityID: 10
+  entityInstance: 5
+  sensorType: 0x09
+  path: /xyz/openbmc_project/sensors/power/PSU1_PIN
+  sensorReadingType: 0x01
+  multiplierM: 15
+  offsetB: 0
+  bExp: 0
+  rExp: 0
+  unit: xyz.openbmc_project.Sensor.Value.Unit.Watts
+  scale: 0
+  serviceInterface: org.freedesktop.DBus.Properties
+  readingType: readingData
+  sensorNamePattern: nameLeaf
+  interfaces:
+    xyz.openbmc_project.Sensor.Value:
+      Value:
+        Offsets:
+          0xFF:
+            type: double
+205:
+  entityID: 10
+  entityInstance: 6
+  sensorType: 0x09
+  path: /xyz/openbmc_project/sensors/power/PSU1_POUT
+  sensorReadingType: 0x01
+  multiplierM: 15
+  offsetB: 0
+  bExp: 0
+  rExp: 0
+  unit: xyz.openbmc_project.Sensor.Value.Unit.Watts
+  scale: 0
+  serviceInterface: org.freedesktop.DBus.Properties
+  readingType: readingData
+  sensorNamePattern: nameLeaf
+  interfaces:
+    xyz.openbmc_project.Sensor.Value:
+      Value:
+        Offsets:
+          0xFF:
+            type: double
+206:
+  entityID: 10
+  entityInstance: 7
+  sensorType: 1
+  path: /xyz/openbmc_project/sensors/temperature/PSU1_TEMP1
+  sensorReadingType: 1
+  multiplierM: 1
+  mutability: Mutability::Write|Mutability::Read
+  offsetB: -127
+  bExp: 0
+  rExp: 0
+  unit: xyz.openbmc_project.Sensor.Value.Unit.DegreesC
+  scale: 0
+  serviceInterface: org.freedesktop.DBus.Properties
+  readingType: readingData
+  sensorNamePattern: nameLeaf
+  interfaces:
+    xyz.openbmc_project.Sensor.Value:
+      Value:
+        Offsets:
+          255:
+            type: double
+207:
+  entityID: 10
+  entityInstance: 8
+  sensorType: 1
+  path: /xyz/openbmc_project/sensors/temperature/PSU1_TEMP2
+  sensorReadingType: 1
+  multiplierM: 1
+  mutability: Mutability::Write|Mutability::Read
+  offsetB: -127
+  bExp: 0
+  rExp: 0
+  unit: xyz.openbmc_project.Sensor.Value.Unit.DegreesC
+  scale: 0
+  serviceInterface: org.freedesktop.DBus.Properties
+  readingType: readingData
+  sensorNamePattern: nameLeaf
+  interfaces:
+    xyz.openbmc_project.Sensor.Value:
+      Value:
+        Offsets:
+          255:
+            type: double
+208:
+  entityID: 10
+  entityInstance: 9
+  sensorType: 1
+  path: /xyz/openbmc_project/sensors/temperature/PSU1_TEMP3
+  sensorReadingType: 1
+  multiplierM: 1
+  mutability: Mutability::Write|Mutability::Read
+  offsetB: -127
+  bExp: 0
+  rExp: 0
+  unit: xyz.openbmc_project.Sensor.Value.Unit.DegreesC
+  scale: 0
+  serviceInterface: org.freedesktop.DBus.Properties
+  readingType: readingData
+  sensorNamePattern: nameLeaf
+  interfaces:
+    xyz.openbmc_project.Sensor.Value:
+      Value:
+        Offsets:
+          255:
+            type: double
+209:
+  entityID: 10
+  entityInstance: 10
+  sensorType: 0x04
+  path: /xyz/openbmc_project/sensors/fan_tach/PSU1_FAN
+  sensorReadingType: 0x01
+  multiplierM: 150
+  offsetB: 0
+  bExp: 0
+  rExp: 0
+  unit: xyz.openbmc_project.Sensor.Value.Unit.RPMS
+  scale: 0
+  serviceInterface: org.freedesktop.DBus.Properties
+  readingType: readingData
+  sensorNamePattern: nameLeaf
+  interfaces:
+    xyz.openbmc_project.Sensor.Value:
+      Value:
+        Offsets:
+          0xFF:
+            type: double
+
+210:
+  entityID: 10
+  entityInstance: 11
+  sensorType: 0x02
+  path: /xyz/openbmc_project/sensors/voltage/PSU2_VIN
+  sensorReadingType: 0x01
+  multiplierM: 1
+  offsetB: 80
+  bExp: 0
+  rExp: 0
+  unit: xyz.openbmc_project.Sensor.Value.Unit.Volts
+  scale: 0
+  linearization: 0x6E
+  serviceInterface: org.freedesktop.DBus.Properties
+  readingType: readingData
+  sensorNamePattern: nameLeaf
+  interfaces:
+    xyz.openbmc_project.Sensor.Value:
+      Value:
+        Offsets:
+          0xFF:
+            type: double
+211:
+  entityID: 10
+  entityInstance: 12
+  sensorType: 0x02
+  path: /xyz/openbmc_project/sensors/voltage/PSU2_VOUT
+  sensorReadingType: 0x01
+  multiplierM: 1
+  offsetB: 110
+  bExp: 1
+  rExp: -2
+  unit: xyz.openbmc_project.Sensor.Value.Unit.Volts
+  scale: 0
+  serviceInterface: org.freedesktop.DBus.Properties
+  readingType: readingData
+  sensorNamePattern: nameLeaf
+  interfaces:
+    xyz.openbmc_project.Sensor.Value:
+      Value:
+        Offsets:
+          0xFF:
+            type: double
+212:
+  entityID: 10
+  entityInstance: 13
+  sensorType: 0x03
+  path: /xyz/openbmc_project/sensors/current/PSU2_IIN
+  sensorReadingType: 0x01
+  multiplierM: 1
+  offsetB: 0
+  bExp: 0
+  rExp: -1
+  unit: xyz.openbmc_project.Sensor.Value.Unit.Amperes
+  scale: 0
+  serviceInterface: org.freedesktop.DBus.Properties
+  readingType: readingData
+  sensorNamePattern: nameLeaf
+  interfaces:
+    xyz.openbmc_project.Sensor.Value:
+      Value:
+        Offsets:
+          0xFF:
+            type: double
+213:
+  entityID: 10
+  entityInstance: 14
+  sensorType: 0x03
+  path: /xyz/openbmc_project/sensors/current/PSU2_IOUT
+  sensorReadingType: 0x01
+  multiplierM: 1
+  offsetB: 0
+  bExp: 0
+  rExp: 0
+  unit: xyz.openbmc_project.Sensor.Value.Unit.Amperes
+  scale: 0
+  serviceInterface: org.freedesktop.DBus.Properties
+  readingType: readingData
+  sensorNamePattern: nameLeaf
+  interfaces:
+    xyz.openbmc_project.Sensor.Value:
+      Value:
+        Offsets:
+          0xFF:
+            type: double
+214:
+  entityID: 10
+  entityInstance: 15
+  sensorType: 0x09
+  path: /xyz/openbmc_project/sensors/power/PSU2_PIN
+  sensorReadingType: 0x01
+  multiplierM: 15
+  offsetB: 0
+  bExp: 0
+  rExp: 0
+  unit: xyz.openbmc_project.Sensor.Value.Unit.Watts
+  scale: 0
+  serviceInterface: org.freedesktop.DBus.Properties
+  readingType: readingData
+  sensorNamePattern: nameLeaf
+  interfaces:
+    xyz.openbmc_project.Sensor.Value:
+      Value:
+        Offsets:
+          0xFF:
+            type: double
+215:
+  entityID: 10
+  entityInstance: 16
+  sensorType: 0x09
+  path: /xyz/openbmc_project/sensors/power/PSU2_POUT
+  sensorReadingType: 0x01
+  multiplierM: 15
+  offsetB: 0
+  bExp: 0
+  rExp: 0
+  unit: xyz.openbmc_project.Sensor.Value.Unit.Watts
+  scale: 0
+  serviceInterface: org.freedesktop.DBus.Properties
+  readingType: readingData
+  sensorNamePattern: nameLeaf
+  interfaces:
+    xyz.openbmc_project.Sensor.Value:
+      Value:
+        Offsets:
+          0xFF:
+            type: double
+216:
+  entityID: 10
+  entityInstance: 17
+  sensorType: 1
+  path: /xyz/openbmc_project/sensors/temperature/PSU2_TEMP1
+  sensorReadingType: 1
+  multiplierM: 1
+  mutability: Mutability::Write|Mutability::Read
+  offsetB: -127
+  bExp: 0
+  rExp: 0
+  unit: xyz.openbmc_project.Sensor.Value.Unit.DegreesC
+  scale: 0
+  serviceInterface: org.freedesktop.DBus.Properties
+  readingType: readingData
+  sensorNamePattern: nameLeaf
+  interfaces:
+    xyz.openbmc_project.Sensor.Value:
+      Value:
+        Offsets:
+          255:
+            type: double
+217:
+  entityID: 10
+  entityInstance: 18
+  sensorType: 1
+  path: /xyz/openbmc_project/sensors/temperature/PSU2_TEMP2
+  sensorReadingType: 1
+  multiplierM: 1
+  mutability: Mutability::Write|Mutability::Read
+  offsetB: -127
+  bExp: 0
+  rExp: 0
+  unit: xyz.openbmc_project.Sensor.Value.Unit.DegreesC
+  scale: 0
+  serviceInterface: org.freedesktop.DBus.Properties
+  readingType: readingData
+  sensorNamePattern: nameLeaf
+  interfaces:
+    xyz.openbmc_project.Sensor.Value:
+      Value:
+        Offsets:
+          255:
+            type: double
+218:
+  entityID: 10
+  entityInstance: 19
+  sensorType: 1
+  path: /xyz/openbmc_project/sensors/temperature/PSU2_TEMP3
+  sensorReadingType: 1
+  multiplierM: 1
+  mutability: Mutability::Write|Mutability::Read
+  offsetB: -127
+  bExp: 0
+  rExp: 0
+  unit: xyz.openbmc_project.Sensor.Value.Unit.DegreesC
+  scale: 0
+  serviceInterface: org.freedesktop.DBus.Properties
+  readingType: readingData
+  sensorNamePattern: nameLeaf
+  interfaces:
+    xyz.openbmc_project.Sensor.Value:
+      Value:
+        Offsets:
+          255:
+            type: double
+219:
+  entityID: 10
+  entityInstance: 20
+  sensorType: 0x04
+  path: /xyz/openbmc_project/sensors/fan_tach/PSU2_FAN
+  sensorReadingType: 0x01
+  multiplierM: 150
+  offsetB: 0
+  bExp: 0
+  rExp: 0
+  unit: xyz.openbmc_project.Sensor.Value.Unit.RPMS
+  scale: 0
+  serviceInterface: org.freedesktop.DBus.Properties
+  readingType: readingData
+  sensorNamePattern: nameLeaf
+  interfaces:
+    xyz.openbmc_project.Sensor.Value:
+      Value:
+        Offsets:
+          0xFF:
+            type: double
+
+221:
+  entityID: 29
+  entityInstance: 11
+  sensorType: 0x25
+  sensorReadingType: 0x6F
+  scale: 3
+  path: /xyz/openbmc_project/sensors/temperature/FAN1_Present
+  serviceInterface: org.freedesktop.DBus.Properties
+  readingType: readingData
+  sensorNamePattern: nameLeaf
+  interfaces:
+    xyz.openbmc_project.Sensor.Value:
+      Value:
+        Offsets:
+          0xFF:
+            type: double
+222:
+  entityID: 29
+  entityInstance: 12
+  sensorType: 0x25
+  sensorReadingType: 0x6F
+  scale: 3
+  path: /xyz/openbmc_project/sensors/temperature/FAN2_Present
+  serviceInterface: org.freedesktop.DBus.Properties
+  readingType: readingData
+  sensorNamePattern: nameLeaf
+  interfaces:
+    xyz.openbmc_project.Sensor.Value:
+      Value:
+        Offsets:
+          0xFF:
+            type: double
+223:
+  entityID: 29
+  entityInstance: 13
+  sensorType: 0x25
+  sensorReadingType: 0x6F
+  scale: 3
+  path: /xyz/openbmc_project/sensors/temperature/FAN3_Present
+  serviceInterface: org.freedesktop.DBus.Properties
+  readingType: readingData
+  sensorNamePattern: nameLeaf
+  interfaces:
+    xyz.openbmc_project.Sensor.Value:
+      Value:
+        Offsets:
+          0xFF:
+            type: double
+224:
+  entityID: 29
+  entityInstance: 14
+  sensorType: 0x25
+  sensorReadingType: 0x6F
+  scale: 3
+  path: /xyz/openbmc_project/sensors/temperature/FAN4_Present
+  serviceInterface: org.freedesktop.DBus.Properties
+  readingType: readingData
+  sensorNamePattern: nameLeaf
+  interfaces:
+    xyz.openbmc_project.Sensor.Value:
+      Value:
+        Offsets:
+          0xFF:
+            type: double
+225:
+  entityID: 29
+  entityInstance: 15
+  sensorType: 0x25
+  sensorReadingType: 0x6F
+  scale: 3
+  path: /xyz/openbmc_project/sensors/temperature/FAN5_Present
+  serviceInterface: org.freedesktop.DBus.Properties
+  readingType: readingData
+  sensorNamePattern: nameLeaf
+  interfaces:
+    xyz.openbmc_project.Sensor.Value:
+      Value:
+        Offsets:
+          0xFF:
+            type: double
+
+226:
+  entityID: 29
+  entityInstance: 1
+  sensorType: 0x04
+  path: /xyz/openbmc_project/sensors/fan_tach/FAN1_FRONT
+  sensorReadingType: 0x01
+  multiplierM: 150
+  offsetB: 0
+  bExp: 0
+  rExp: 0
+  unit: xyz.openbmc_project.Sensor.Value.Unit.RPMS
+  scale: 0
+  serviceInterface: org.freedesktop.DBus.Properties
+  readingType: readingData
+  sensorNamePattern: nameLeaf
+  interfaces:
+    xyz.openbmc_project.Sensor.Value:
+      Value:
+        Offsets:
+          0xFF:
+            type: double
+227:
+  entityID: 29
+  entityInstance: 2
+  sensorType: 0x04
+  path: /xyz/openbmc_project/sensors/fan_tach/FAN2_FRONT
+  sensorReadingType: 0x01
+  multiplierM: 150
+  offsetB: 0
+  bExp: 0
+  rExp: 0
+  unit: xyz.openbmc_project.Sensor.Value.Unit.RPMS
+  scale: 0
+  serviceInterface: org.freedesktop.DBus.Properties
+  readingType: readingData
+  sensorNamePattern: nameLeaf
+  interfaces:
+    xyz.openbmc_project.Sensor.Value:
+      Value:
+        Offsets:
+          0xFF:
+            type: double
+228:
+  entityID: 29
+  entityInstance: 3
+  sensorType: 0x04
+  path: /xyz/openbmc_project/sensors/fan_tach/FAN3_FRONT
+  sensorReadingType: 0x01
+  multiplierM: 150
+  offsetB: 0
+  bExp: 0
+  rExp: 0
+  unit: xyz.openbmc_project.Sensor.Value.Unit.RPMS
+  scale: 0
+  serviceInterface: org.freedesktop.DBus.Properties
+  readingType: readingData
+  sensorNamePattern: nameLeaf
+  interfaces:
+    xyz.openbmc_project.Sensor.Value:
+      Value:
+        Offsets:
+          0xFF:
+            type: double
+229:
+  entityID: 29
+  entityInstance: 4
+  sensorType: 0x04
+  path: /xyz/openbmc_project/sensors/fan_tach/FAN4_FRONT
+  sensorReadingType: 0x01
+  multiplierM: 150
+  offsetB: 0
+  bExp: 0
+  rExp: 0
+  unit: xyz.openbmc_project.Sensor.Value.Unit.RPMS
+  scale: 0
+  serviceInterface: org.freedesktop.DBus.Properties
+  readingType: readingData
+  sensorNamePattern: nameLeaf
+  interfaces:
+    xyz.openbmc_project.Sensor.Value:
+      Value:
+        Offsets:
+          0xFF:
+            type: double
+230:
+  entityID: 29
+  entityInstance: 5
+  sensorType: 0x04
+  path: /xyz/openbmc_project/sensors/fan_tach/FAN5_FRONT
+  sensorReadingType: 0x01
+  multiplierM: 150
+  offsetB: 0
+  bExp: 0
+  rExp: 0
+  unit: xyz.openbmc_project.Sensor.Value.Unit.RPMS
+  scale: 0
+  serviceInterface: org.freedesktop.DBus.Properties
+  readingType: readingData
+  sensorNamePattern: nameLeaf
+  interfaces:
+    xyz.openbmc_project.Sensor.Value:
+      Value:
+        Offsets:
+          0xFF:
+            type: double
+231:
+  entityID: 29
+  entityInstance: 6
+  sensorType: 0x04
+  path: /xyz/openbmc_project/sensors/fan_tach/FAN1_REAR
+  sensorReadingType: 0x01
+  multiplierM: 150
+  offsetB: 0
+  bExp: 0
+  rExp: 0
+  unit: xyz.openbmc_project.Sensor.Value.Unit.RPMS
+  scale: 0
+  serviceInterface: org.freedesktop.DBus.Properties
+  readingType: readingData
+  sensorNamePattern: nameLeaf
+  interfaces:
+    xyz.openbmc_project.Sensor.Value:
+      Value:
+        Offsets:
+          0xFF:
+            type: double
+232:
+  entityID: 29
+  entityInstance: 7
+  sensorType: 0x04
+  path: /xyz/openbmc_project/sensors/fan_tach/FAN2_REAR
+  sensorReadingType: 0x01
+  multiplierM: 150
+  offsetB: 0
+  bExp: 0
+  rExp: 0
+  unit: xyz.openbmc_project.Sensor.Value.Unit.RPMS
+  scale: 0
+  serviceInterface: org.freedesktop.DBus.Properties
+  readingType: readingData
+  sensorNamePattern: nameLeaf
+  interfaces:
+    xyz.openbmc_project.Sensor.Value:
+      Value:
+        Offsets:
+          0xFF:
+            type: double
+233:
+  entityID: 29
+  entityInstance: 8
+  sensorType: 0x04
+  path: /xyz/openbmc_project/sensors/fan_tach/FAN3_REAR
+  sensorReadingType: 0x01
+  multiplierM: 150
+  offsetB: 0
+  bExp: 0
+  rExp: 0
+  unit: xyz.openbmc_project.Sensor.Value.Unit.RPMS
+  scale: 0
+  serviceInterface: org.freedesktop.DBus.Properties
+  readingType: readingData
+  sensorNamePattern: nameLeaf
+  interfaces:
+    xyz.openbmc_project.Sensor.Value:
+      Value:
+        Offsets:
+          0xFF:
+            type: double
+234:
+  entityID: 29
+  entityInstance: 9
+  sensorType: 0x04
+  path: /xyz/openbmc_project/sensors/fan_tach/FAN4_REAR
+  sensorReadingType: 0x01
+  multiplierM: 150
+  offsetB: 0
+  bExp: 0
+  rExp: 0
+  unit: xyz.openbmc_project.Sensor.Value.Unit.RPMS
+  scale: 0
+  serviceInterface: org.freedesktop.DBus.Properties
+  readingType: readingData
+  sensorNamePattern: nameLeaf
+  interfaces:
+    xyz.openbmc_project.Sensor.Value:
+      Value:
+        Offsets:
+          0xFF:
+            type: double
+235:
+  entityID: 29
+  entityInstance: 10
+  sensorType: 0x04
+  path: /xyz/openbmc_project/sensors/fan_tach/FAN5_REAR
+  sensorReadingType: 0x01
+  multiplierM: 150
+  offsetB: 0
+  bExp: 0
+  rExp: 0
+  unit: xyz.openbmc_project.Sensor.Value.Unit.RPMS
+  scale: 0
+  serviceInterface: org.freedesktop.DBus.Properties
+  readingType: readingData
+  sensorNamePattern: nameLeaf
+  interfaces:
+    xyz.openbmc_project.Sensor.Value:
+      Value:
+        Offsets:
+          0xFF:
+            type: double
+

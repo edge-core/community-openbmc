@@ -1,0 +1,11 @@
+[Unit]
+Description=PSU State Monitor
+Wants=post-boot.service
+
+[Service]
+ExecStart=/usr/bin/env psu_state_monitor
+SyslogIdentifier=psu_state_monitor
+Restart=always
+
+[Install]
+#WantedBy=multi-user.target

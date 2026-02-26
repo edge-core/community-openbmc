@@ -1,0 +1,39 @@
+From d5cb5d7aafeed913ce8a5b903757334079b43eb5 Mon Sep 17 00:00:00 2001
+From: simon_fan <simon_fan@accton.com>
+Date: Mon, 9 Feb 2026 15:07:53 +0800
+Subject: [PATCH] set bios version
+
+---
+ apphandler.cpp | 16 ++++++++++++++++
+ 1 file changed, 16 insertions(+)
+
+diff --git a/apphandler.cpp b/apphandler.cpp
+index fe74bb0b..6f7649ab 100644
+--- a/apphandler.cpp
++++ b/apphandler.cpp
+@@ -1507,6 +1507,22 @@ ipmi::RspType<> ipmiAppSetSystemInfo(uint8_t paramSelector, uint8_t data1,
+         count = std::min(paramString.length() - offset, configData.size());
+         std::copy_n(configData.begin(), count, paramString.begin() + offset);
+     }
++
++    if (paramSelector == 0x01)
++    {
++        const std::string savePath = "/etc/bios_version.txt";
++        try
++        {
++            std::ofstream out(savePath);
++            std::string trimmed(paramString.c_str());
++            out << trimmed << '\n';
++        }
++        catch (const std::exception& e)
++        {
++            std::cerr << "Exception saving Bios version: " << e.what() << "\n";
++        }
++    }
++
+     sysInfoParamStore->update(paramSelector, paramString);
+     return ipmi::responseSuccess();
+ }
+-- 
+2.34.1
+

@@ -1,0 +1,88 @@
+From 22e000e912501435fcd10dd3015d06b17da9c836 Mon Sep 17 00:00:00 2001
+From: Jay_Hsiao <mtes4207@gmail.com>
+Date: Sun, 5 Nov 2023 15:36:31 +0800
+Subject: [PATCH] led sysfs set brightness
+
+---
+ physical.cpp | 48 +++++++++++++++++++++++++++++++++++++++++++++---
+ physical.hpp |  1 +
+ 2 files changed, 46 insertions(+), 3 deletions(-)
+
+diff --git a/physical.cpp b/physical.cpp
+index f4ef8a1..ee91e34 100644
+--- a/physical.cpp
++++ b/physical.cpp
+@@ -93,13 +93,55 @@ void Physical::driveLED(Action current, Action request)
+ 
+ void Physical::stableStateOperation(Action action)
+ {
+-    auto value = (action == Action::On) ? assert : DEASSERT;
+-
+     led.setTrigger("none");
+-    led.setBrightness(value);
++    if( action == Action::Off) led.setBrightness(DEASSERT);
+     return;
+ }
+ 
++auto Physical::color(Palette palette) -> Palette
++{
++
++    unsigned long value = 0;
++    switch( palette ){
++    case Palette::Blue:
++        value = 1;
++        break;
++    case Palette::Green:
++        value = 2;
++        break;
++    case Palette::Cyan:
++        value = 3;
++        break;
++    case Palette::Red:
++        value = 4;
++        break;
++    case Palette::Magenta:
++        value = 5;
++        break;
++    case Palette::Yellow:
++        value = 6;
++        break;
++    case Palette::White:
++        value = 7;
++        break;
++    case Palette::Amber:
++        value = 8;
++        break;
++    case Palette::Orange:
++        value = 9;
++        break;
++    default:
++        break;
++    }
++    
++    if( value ){
++        led.setBrightness(value);
++    }
++    setPropertyByName("Color", palette);
++
++    return palette;
++}
++
+ void Physical::blinkOperation()
+ {
+     auto dutyOn = this->dutyOn();
+diff --git a/physical.hpp b/physical.hpp
+index 3592494..090dfa4 100644
+--- a/physical.hpp
++++ b/physical.hpp
+@@ -68,6 +68,7 @@ class Physical : public PhysicalIfaces
+      *  @return            -  Success or exception thrown
+      */
+     Action state(Action value) override;
++    Palette color(Palette value) override;
+ 
+     /** @brief Overriden State Property Getter function
+      *
+-- 
+2.34.1
+

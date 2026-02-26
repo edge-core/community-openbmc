@@ -1,0 +1,24 @@
+From 562092c694acf098fe3acdc395462b14c7fb356c Mon Sep 17 00:00:00 2001
+From: simon_fan <simon_fan@accton.com>
+Date: Mon, 24 Jun 2024 16:51:31 +0800
+Subject: [PATCH] add Custom Field 3
+
+---
+ .../Inventory/Decorator/VendorInformation.interface.yaml      | 4 ++++
+ 1 file changed, 4 insertions(+)
+
+diff --git a/yaml/xyz/openbmc_project/Inventory/Decorator/VendorInformation.interface.yaml b/yaml/xyz/openbmc_project/Inventory/Decorator/VendorInformation.interface.yaml
+index 1d9535be..c1a93f74 100644
+--- a/yaml/xyz/openbmc_project/Inventory/Decorator/VendorInformation.interface.yaml
++++ b/yaml/xyz/openbmc_project/Inventory/Decorator/VendorInformation.interface.yaml
+@@ -9,3 +9,7 @@ properties:
+       type: string
+       description: >
+           The custom field 2 of the item.
++    - name: CustomField3
++      type: string
++      description: >
++          The custom field 3 of the item.
+-- 
+2.34.1
+

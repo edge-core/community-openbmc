@@ -1,0 +1,42 @@
+diff --git a/sensorhandler.cpp b/sensorhandler.cpp
+index 880a044..481c2f9 100644
+--- a/sensorhandler.cpp
++++ b/sensorhandler.cpp
+@@ -145,6 +145,11 @@ static void fillSensorIdServiceMap(const std::string& obj,
+
+ void initSensorMatches()
+ {
++    constexpr auto warningThreshIntf =
++        "xyz.openbmc_project.Sensor.Threshold.Warning";
++    constexpr auto criticalThreshIntf =
++        "xyz.openbmc_project.Sensor.Threshold.Critical";
++
+     using namespace sdbusplus::bus::match::rules;
+     sdbusplus::bus_t bus{ipmid_get_sd_bus_connection()};
+     for (const auto& s : ipmi::sensor::sensors)
+@@ -185,7 +190,24 @@ void initSensorMatches()
+                                  msg.read(interfaceName);
+                                  ipmi::PropertyMap props;
+                                  msg.read(props);
+-                                 s.second.getFunc(s.first, s.second, props);
++                                 //detect psu threshold and change
++                                 if(  (s.second.sensorType == 2) && (s.second.entityType ==10) &&
++                                      ((interfaceName == criticalThreshIntf) ||
++                                       (interfaceName == warningThreshIntf) ) ){
++                                     log<level::ERR>("Threshold value changed!",
++                                          entry("SENSOR_NUM=%d", s.first) );
++                                     auto it = sdrCacheMap.find(s.first);
++                                     if (it != sdrCacheMap.end()){
++                                         sdrCacheMap.erase(it);
++                                    }
++                                     auto itt = sensorThresholdMap.find(s.first);
++                                     if (itt != sensorThresholdMap.end()){
++                                         sensorThresholdMap.erase(itt);
++                                    }
++                                 }
++                                 else{
++                                     s.second.getFunc(s.first, s.second, props);
++                                 }
+                              }
+                              catch (const std::exception& e)
+                              {

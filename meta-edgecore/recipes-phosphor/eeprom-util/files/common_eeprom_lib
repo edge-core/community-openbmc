@@ -1,0 +1,113 @@
+#!/bin/bash
+#
+# Copyright 2020-present Accton. All Rights Reserved.
+#
+# This program file is free software; you can redistribute it and/or modify it
+# under the terms of the GNU General Public License as published by the
+# Free Software Foundation; version 2 of the License.
+#
+# This program is distributed in the hope that it will be useful, but WITHOUT
+# ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or
+# FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License
+# for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with this program in a file named COPYING; if not, write to the
+# Free Software Foundation, Inc.,
+# 51 Franklin Street, Fifth Floor,
+# Boston, MA 02110-1301 USA
+#
+
+# shellcheck disable=SC2034
+# shellcheck disable=SC2001
+PATH=/sbin:/bin:/usr/sbin:/usr/bin:/usr/local/bin
+
+EEPROM_STATUS_SUCCESS=0
+EEPROM_STATUS_FAILURE=3
+EEPROM_STATUS_NOT_SUPPORTED=4
+
+get_all_eeprom_fru_list() {
+    local eeprom_eeprom_list
+    local fru
+
+    eeprom_fru_list=$(echo /etc/eeprom_list/*_eeprom_list)
+    for f in $eeprom_fru_list
+    do
+        fru+=("$(cat < "$f" | cut -d ":" -f 0 | sed s/[[:space:]]//g)")
+    done
+
+    echo "${fru[@]}"
+}
+
+
+# $1: FRU name
+get_all_eeprom_list() {
+    local fru_name=$1
+    local eeprom_list
+
+    eeprom_list=$(cat < /etc/eeprom_list/"$fru_name"_eeprom_list |
+                     cut -d ":" -f 2)
+
+    echo "${eeprom_list[@]}"
+}
+
+# $1: Componemt name
+search_eeprom_fru_by_component() {
+    local fru_eeprom_list
+    local fru
+    local component_name=$1
+    local eeprom_list
+
+    fru_eeprom_list=$(echo /etc/eeprom_list/*_eeprom_list)
+    for f in $fru_eeprom_list
+    do
+        eeprom_list=$(cat < "$f" | cut -d ":" -f 2)
+        for component in $eeprom_list
+        do
+            if [ "$component_name" = "$component" ]; then
+                f=${f##*/}
+                f=$(echo "$f" | cut -d "_" -f 0)
+                echo "$f"
+                return
+            fi
+        done
+    done
+
+    echo ""
+}
+
+# $1: FRU name
+is_valid_eeprom_fru() {
+    local fru_name=$1
+    local fru
+
+    fru=$(cat < /etc/eeprom_list/"$fru_name"_eeprom_list | cut -d ":" -f 0 | \
+          sed s/[[:space:]]//g)
+
+    if [ "$fru_name" = "$fru" ] || [ "$fru_name" = "all" ]; then
+        echo "true"
+    else
+        echo "false"
+    fi
+}
+
+# $1: FRU name
+# $2: Componemt name
+is_valid_eeprom_component() {
+    local fru_name=$1
+    local component_name=$2
+    local eeprom_list
+
+    eeprom_list=$(get_all_eeprom_list "$fru_name")
+
+    for component in $eeprom_list
+    do
+        component=$(echo "$component" | sed s/[[:space:]]//g)
+        if [ "$component_name" = "$component" ]; then
+            echo "true"
+            return
+        fi
+    done
+
+    echo "false"
+}

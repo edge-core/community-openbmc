@@ -1,0 +1,8 @@
+[Unit]
+Description=Edgecore Shutdown Host%i
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/bin/sh -c "ec_wdt_host_action.sh shutdown"
+SyslogIdentifier=wdt-host-shutdown%i

@@ -1,0 +1,38 @@
+From b26fbf88c9cc74f63ef5927228f997018c465cdb Mon Sep 17 00:00:00 2001
+From: gary_liu <gary_liu@accton.com>
+Date: Wed, 20 Dec 2023 15:33:55 +0800
+Subject: [PATCH] Add fru eeprom parsing
+
+---
+ arch/arm/mach-aspeed/ast2600/Kconfig  | 6 ++++++
+ arch/arm/mach-aspeed/ast2600/Makefile | 1 +
+ 2 files changed, 7 insertions(+)
+
+diff --git a/arch/arm/mach-aspeed/ast2600/Kconfig b/arch/arm/mach-aspeed/ast2600/Kconfig
+index fcdc425de5..79fa472cc8 100644
+--- a/arch/arm/mach-aspeed/ast2600/Kconfig
++++ b/arch/arm/mach-aspeed/ast2600/Kconfig
+@@ -3,6 +3,12 @@ if ASPEED_AST2600
+ config SYS_CPU
+ 	default "armv7"
+ 
++config EEPROM_FRU_PARSING
++	bool EEPROM_FRU_PARSING
++	default n
++	help
++	  enable/disable eeprom fru parsing feature.
++
+ choice
+ 	prompt "AST2600 board select"
+ 	depends on ASPEED_AST2600
+diff --git a/arch/arm/mach-aspeed/ast2600/Makefile b/arch/arm/mach-aspeed/ast2600/Makefile
+index 3c02ff636d..4977d56ffd 100644
+--- a/arch/arm/mach-aspeed/ast2600/Makefile
++++ b/arch/arm/mach-aspeed/ast2600/Makefile
+@@ -1,2 +1,3 @@
+ obj-y   += platform.o board_common.o scu_info.o utils.o cache.o
+ obj-$(CONFIG_SPL_BUILD) += spl.o
++obj-$(CONFIG_EEPROM_FRU_PARSING) += fru_parsing.o
+-- 
+2.17.1
+

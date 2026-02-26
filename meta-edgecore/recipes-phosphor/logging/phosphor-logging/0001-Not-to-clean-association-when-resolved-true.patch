@@ -1,0 +1,16 @@
+diff --git a/elog_entry.cpp b/elog_entry.cpp
+index 04aa917..5bab103 100644
+--- a/elog_entry.cpp
++++ b/elog_entry.cpp
+@@ -21,7 +21,7 @@ bool Entry::resolved(bool value)
+         sdbusplus::xyz::openbmc_project::Logging::server::Entry::resolved();
+     if (value != current)
+     {
+-        value ? associations({}) : associations(assocs);
++        associations(assocs);
+         current =
+             sdbusplus::xyz::openbmc_project::Logging::server::Entry::resolved(
+                 value);
+-- 
+2.1.4
+

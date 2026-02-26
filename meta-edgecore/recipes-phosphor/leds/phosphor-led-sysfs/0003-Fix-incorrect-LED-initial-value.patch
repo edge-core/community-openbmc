@@ -1,0 +1,71 @@
+From 38f8b3e6e847c328091e4f761bfa74e8358bdc87 Mon Sep 17 00:00:00 2001
+From: simon_fan <simon_fan@accton.com>
+Date: Sun, 28 Sep 2025 11:03:00 +0800
+Subject: [PATCH] Fix incorrect LED initial value
+
+---
+ physical.cpp |  2 ++
+ sysfs.cpp    | 27 +++++++++++++++++++++++++--
+ 2 files changed, 27 insertions(+), 2 deletions(-)
+
+diff --git a/physical.cpp b/physical.cpp
+index 3957e80..45120a0 100644
+--- a/physical.cpp
++++ b/physical.cpp
+@@ -38,6 +38,8 @@ void Physical::setInitialState()
+         auto percentScale = periodMs / 100;
+         this->dutyOn(delayOn / percentScale);
+         this->period(periodMs);
++        sdbusplus::xyz::openbmc_project::Led::server::Physical::state(
++            Action::Blink);
+     }
+     else
+     {
+diff --git a/sysfs.cpp b/sysfs.cpp
+index 60aeead..a774fcf 100644
+--- a/sysfs.cpp
++++ b/sysfs.cpp
+@@ -41,7 +41,7 @@ std::string get_sysfs_attr(const fs::path& path)
+ {
+     std::string content;
+     std::ifstream file(path);
+-    file >> content;
++    std::getline(file, content);
+     return content;
+ }
+ 
+@@ -76,7 +76,30 @@ unsigned long SysfsLed::getMaxBrightness()
+ 
+ std::string SysfsLed::getTrigger()
+ {
+-    return get_sysfs_attr<std::string>(root / TRIGGER);
++    // Example content for `/sys/class/leds/<led_name>/trigger`:
++    //
++    // * `[none] timer heartbeat default-on`
++    // * `none [timer] heartbeat default-on`
++    //
++    // Refer to:
++    //
++    // * https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git/tree/Documentation/ABI/testing/sysfs-class-led?h=v6.6#n71
++    // * https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git/tree/Documentation/ABI/stable/sysfs-block?h=v6.6#n558
++    std::string triggerLine = get_sysfs_attr<std::string>(root / TRIGGER);
++    size_t start = triggerLine.find_first_of('[');
++    size_t end = triggerLine.find_first_of(']');
++    if (start >= end || start == std::string::npos || end == std::string::npos)
++    {
++        return "none";
++    }
++
++    std::string rc = triggerLine.substr(start + 1, end - start - 1);
++    if (rc.empty())
++    {
++        return "none";
++    }
++
++    return rc;
+ }
+ 
+ void SysfsLed::setTrigger(const std::string& trigger)
+-- 
+2.34.1
+

@@ -1,0 +1,374 @@
+#!/bin/bash
+#
+# Copyright 2020-present Accton. All Rights Reserved.
+#
+#
+
+
+# shellcheck disable=SC2034
+# shellcheck disable=SC2001
+PATH=/sbin:/bin:/usr/sbin:/usr/bin:/usr/local/bin
+
+FW_STATUS_SUCCESS=0
+FW_STATUS_FAILURE=3
+FW_STATUS_NOT_SUPPORTED=4
+
+PRINTK_PATH="/proc/sys/kernel/printk"
+
+# $1: MTD label name
+get_mtd_dev_name() {
+    local bmc_label=$1
+
+    mtd_dev_name=$(cat < /proc/mtd | grep \""$bmc_label"\" | cut -d ":" -f 0)
+    echo "$mtd_dev_name"
+}
+
+# $1: Image path
+is_valid_image() {
+    local iamge_path=$1
+
+    if [ -f "$iamge_path" ] && [ -s "$iamge_path" ]; then
+        return 0
+    else
+        return 0
+    fi
+}
+
+get_all_fru_list() {
+    local fru_comp_list
+    local fru
+
+    fru_comp_list=$(echo /etc/fru_list/*_comp_list)
+    for f in $fru_comp_list
+    do
+        fru+=("$(cat < "$f" | cut -d ":" -f 0 | sed s/[[:space:]]//g)")
+    done
+
+    echo "${fru[@]}"
+}
+
+
+# $1: FRU name 
+get_all_component_list() {
+    local fru_name=$1
+    local component_list
+
+    component_list=$(cat < /etc/fru_list/"$fru_name"_comp_list |
+                     cut -d ":" -f 2)
+
+    echo "${component_list[@]}"
+}
+
+# $1: Componemt name
+search_fru_by_component() {
+    local fru_comp_list
+    local fru
+    local component_name=$1
+    local component_list
+
+    fru_comp_list=$(echo /etc/fru_list/*_comp_list)
+    for f in $fru_comp_list
+    do
+        component_list=$(cat < "$f" | cut -d ":" -f 2)
+        for component in $component_list
+        do
+            if [ "$component_name" = "$component" ]; then
+                f=${f##*/}
+                f=$(echo "$f" | cut -d "_" -f 0)
+                echo "$f"
+                return
+            fi
+        done
+    done
+
+    echo ""
+}
+
+# $1: FRU name
+is_valid_fru() {
+    local fru_name=$1
+    local fru
+
+    fru=$(cat < /etc/fru_list/"$fru_name"_comp_list | cut -d ":" -f 0 | \
+          sed s/[[:space:]]//g)
+
+    if [ "$fru_name" = "$fru" ] || [ "$fru_name" = "all" ]; then
+        echo "true"
+    else
+        echo "false"
+    fi
+}
+
+# $1: FRU name
+# $2: Componemt name
+is_valid_component() {
+    local fru_name=$1
+    local component_name=$2
+    local component_list
+
+    component_list=$(get_all_component_list "$fru_name")
+
+    for component in $component_list
+    do
+        component=$(echo "$component" | sed s/[[:space:]]//g)
+        if [ "$component_name" = "$component" ]; then
+            echo "true"
+            return
+        fi
+    done
+
+    echo "false"
+}
+
+# $1: printk level
+set_printk_level() {
+    local level=$1
+
+    echo "$level" > /proc/sys/kernel/printk
+}
+
+get_printk_level() {
+    local level
+
+    level=$(cat /proc/sys/kernel/printk)
+    echo "$level"
+}
+
+i2cget_bit() {
+    local val
+    local bus=$1
+    local addr=$2
+    local offset=$3
+    local bit=$4
+    local ret
+
+    val=$(i2cget -f -y "$bus" "$addr" "$offset")
+    ret=$?
+    if [ "$val" = "" ] || [ "$ret" -ne 0 ]; then
+        return $ret
+    fi
+
+    val=$(((val >> "$bit") & 0x1))
+    echo "$val"
+
+    return 0
+}
+
+i2cset_bit() {
+    local val
+    local bus=$1
+    local addr=$2
+    local offset=$3
+    local bit=$4
+    local ret
+
+    val=$(i2cget -f -y "$bus" "$addr" "$offset" 2> /dev/null)
+    ret=$?
+    if [ "$val" = "" ] || [ "$ret" -ne 0 ]; then
+        return $ret
+    fi
+
+    val=$((val | (0x1 << "$bit")))
+    i2cset -f -y "$bus" "$addr" "$offset" "$val"
+    ret=$?
+
+    return $ret
+}
+
+i2cclear_bit() {
+    local val
+    local bus=$1
+    local addr=$2
+    local offset=$3
+    local bit=$4
+    local ret
+
+    val=$(i2cget -f -y "$bus" "$addr" "$offset" 2> /dev/null)
+    ret=$?
+    if [ "$val" = "" ] || [ "$ret" -ne 0 ]; then
+        return $ret
+    fi
+
+    val=$((val & ~(0x1 << "$bit")))
+    i2cset -f -y "$bus" "$addr" "$offset" "$val" 2> /dev/null
+    ret=$?
+
+    return $ret
+}
+
+GPIODIR="/sys/class/gpio"
+GPIOEXPORT="$GPIODIR/export"
+SHADOW_GPIO=/tmp/gpionames
+GPIOCLI_CMD=/usr/local/bin/gpiocli
+
+gpio_export_by_name() {
+    local chip=$1
+    local name=$2
+    local shadow=$3
+
+    echo "exporting gpio (${chip}, ${name}), shadow=${shadow}"
+    $GPIOCLI_CMD --chip "${chip}" --pin-name "${name}" --shadow "${shadow}" export
+}
+
+gpio_export_by_offset() {
+    local chip=$1
+    local offset=$2
+    local shadow=$3
+
+    echo "exporting gpio (${chip}, ${offset}), shadow=${shadow}"
+    $GPIOCLI_CMD --chip "${chip}" --pin-offset "${offset}" --shadow "${shadow}" export
+}
+
+gpio_unexport() {
+    local shadow=$1
+
+    echo "unexporting gpio ${shadow}"
+    $GPIOCLI_CMD --shadow "${shadow}" unexport
+}
+
+#
+# Set gpio pin with the given value.
+# $1 - GPIO pin shadow name
+# $2 - GPIO value
+#
+gpio_set_value() {
+    local shadow="$1"
+    local value="$2"
+
+    "${GPIOCLI_CMD}" --shadow "${shadow}" set-init-value "${value}"
+}
+
+#
+# Get value of the given gpio pin.
+# $1 - GPIO pin shadow name
+#
+gpio_get_value() {
+    local shadow="$1"
+    local ret
+
+    val=$("${GPIOCLI_CMD}" --shadow "${shadow}" get-value)
+    ret=$?
+    if [ "$ret" == "0" ]; then
+        echo "${val}" | cut -d'=' -f2
+    fi
+}
+
+#
+# Set the GPIO pin with given direction.
+# $1 - GPIO pin shadow name
+# $2 - GPIO pin direction: "in" or "out"
+#
+gpio_set_direction() {
+    local shadow="$1"
+    local direction="$2"
+
+    "${GPIOCLI_CMD}" --shadow "${shadow}" set-direction "${direction}"
+}
+
+#
+# Get the direction of given GPIO pin.
+# $1 - GPIO pin shadow name
+#
+gpio_get_direction() {
+    local shadow="$1"
+    local ret
+
+    dir=$("${GPIOCLI_CMD}" --shadow "${shadow}" get-direction)
+    ret=$?
+    if [ "$ret" == "0" ]; then
+        echo "${dir}" | cut -d'=' -f2
+    fi
+}
+
+#
+# Lookup sysfs "gpiochip###" directory based on chip label.
+# $1 - gpiochip label
+#
+gpiochip_lookup_by_label() {
+    local input_label=${1}
+    local label entry
+
+    for entry in $(ls ${GPIODIR}); do
+        if [[ ${entry} == gpiochip* ]]; then
+            label=$(cat ${GPIODIR}/"${entry}"/label)
+            if [ "${label}" = "${input_label}" ]; then
+                echo "${entry}"
+                return
+            fi
+        fi
+    done
+}
+
+#
+# Lookup sysfs "gpiochip###" directory based on i2c path (of the
+# io expander).
+# $1 - i2c device path in <bus-addr> format. For example: 30-0021
+#
+gpiochip_lookup_by_i2c_path() {
+    local i2c_path=${1}
+    local entry link_path
+
+    for entry in $(ls ${GPIODIR}); do
+        if [[ ${entry} == gpiochip* ]]; then
+            link_path=$(readlink -f ${GPIODIR}/"${entry}" 2>/dev/null)
+            if [[ ${link_path} == *i2c*/${i2c_path}/* ]]; then
+                echo "${entry}"
+                return
+            fi
+        fi
+    done
+}
+
+#
+# Get base pin number managed by the given gpio chip.
+# $1 - gpiochip sysfs directory. For example, "gpiochip400".
+#
+gpiochip_get_base() {
+    local chip=${1}
+    local chip_dir="${GPIODIR}/${chip}"
+
+    if [ -L "${chip_dir}" ]; then
+       cat "${chip_dir}"/base
+    fi
+}
+
+gpio_name2value() {
+    local first remaining base val
+    remaining=$1
+    base="${SHADOW_GPIO}/${remaining}"
+    if [ -L "${base}" ]; then
+        val=$(readlink -f ${base} 2>/dev/null)
+        if [ -n "${val}" ]; then
+            val=${val##*gpio}
+            if [ -n "${val}" ]; then
+                echo "$val"
+                return
+            fi
+        fi
+    fi
+    val=0
+    while [ -n "$remaining" ]; do
+        first=${remaining:0:1}
+        case "$first" in
+            [[:lower:]])
+                base=$(printf "%d" "'$first'")
+                base=$((base - 96))
+                val=$((val * 26 + base))
+                ;;
+            [[:upper:]])
+                base=$(printf "%d" "'$first'")
+                base=$((base - 64))
+                val=$((val * 26 + base))
+                ;;
+            *)
+                if [ $val -gt 0 ]; then
+                    val=$((val-1))
+                fi
+                val=$((val * 8 + $remaining))
+                break
+                ;;
+        esac
+        remaining=${remaining:1}
+    done
+    echo "$val"
+}

@@ -1,0 +1,121 @@
+diff --git a/drivers/hwmon/pmbus/ucd9000.c b/drivers/hwmon/pmbus/ucd9000.c
+index 23ea3415f..8d7e21d1c 100644
+--- a/drivers/hwmon/pmbus/ucd9000.c
++++ b/drivers/hwmon/pmbus/ucd9000.c
+@@ -15,6 +15,9 @@
+ #include <linux/slab.h>
+ #include <linux/i2c.h>
+ #include <linux/pmbus.h>
++#include <linux/sysfs.h>
++#include <linux/hwmon-sysfs.h>
++#include <linux/delay.h>
+ #include <linux/gpio/driver.h>
+ #include "pmbus.h"
+ 
+@@ -129,6 +132,72 @@ static int ucd9000_read_byte_data(struct i2c_client *client, int page, int reg)
+ 	return ret;
+ }
+ 
++/*Turn off/on MAC page order*/
++int page_list_brcm_off[7] = {0x5, 0x4, 0x9, 0x6, 0x8, 0x3, 0xc};
++int page_list_brcm_on[7]  = {0xc, 0x8, 0x9, 0x6, 0x4, 0x5, 0x3};
++
++static ssize_t brcm_cold_start_store(struct device *dev,
++            struct device_attribute *attr, const char *buf,
++            size_t count)
++{
++    struct i2c_client *client = to_i2c_client(dev);
++    int i, ret, rc;
++    unsigned long active_val;
++
++    if (kstrtoul(buf, 16, &active_val))
++        return -EINVAL;
++
++    if( active_val != 1 ){
++        return -EINVAL;
++    }
++
++    for(i=0; i<7; i++)
++    {
++        ret = pmbus_set_page(client, page_list_brcm_off[i]);
++        if (ret < 0) {
++            return ret;
++        }
++        rc = i2c_smbus_write_byte_data(client,
++                           PMBUS_ON_OFF_CONFIG, 0x1a);
++        if (rc)
++            return rc;
++        rc = i2c_smbus_write_byte_data(client,
++                           PMBUS_OPERATION, 0x0);
++        if (rc)
++            return rc;
++    }
++    msleep(100);
++    for(i=0 ;i<7; i++)
++    {
++       ret = pmbus_set_page(client, page_list_brcm_on[i]);
++        if (ret < 0) {
++            return ret;
++        }
++        rc = i2c_smbus_write_byte_data(client,
++                           PMBUS_ON_OFF_CONFIG, 0x1a);
++        if (rc)
++            return rc;
++        rc = i2c_smbus_write_byte_data(client,
++                           PMBUS_OPERATION, 0x80);
++        if (rc)
++            return rc;
++    }
++
++    return count;
++
++}
++
++static DEVICE_ATTR(brcm_cold_start, S_IWUSR ,NULL, brcm_cold_start_store);
++
++static struct attribute *ucd9000_attributes[] = {
++	&dev_attr_brcm_cold_start.attr,
++	NULL
++};
++
++static const struct attribute_group ucd9000_attr_group = {
++	.attrs = ucd9000_attributes,
++};
++
+ static const struct i2c_device_id ucd9000_id[] = {
+ 	{"ucd9000", ucd9000},
+ 	{"ucd90120", ucd90120},
+@@ -603,6 +672,11 @@ static int ucd9000_probe(struct i2c_client *client,
+ 
+ 	ucd9000_probe_gpio(client, mid, data);
+ 
++    ret = sysfs_create_group(&client->dev.kobj, &ucd9000_attr_group);
++    if (ret < 0) {
++        return ret;
++    }
++
+ 	ret = pmbus_do_probe(client, mid, info);
+ 	if (ret)
+ 		return ret;
+@@ -615,6 +689,12 @@ static int ucd9000_probe(struct i2c_client *client,
+ 	return 0;
+ }
+ 
++static int ucd9000_remove(struct i2c_client *client)
++{
++    sysfs_remove_group(&client->dev.kobj, &ucd9000_attr_group);
++    return pmbus_do_remove(client);
++}
++
+ /* This is the driver that will be inserted */
+ static struct i2c_driver ucd9000_driver = {
+ 	.driver = {
+@@ -622,7 +702,7 @@ static struct i2c_driver ucd9000_driver = {
+ 		.of_match_table = of_match_ptr(ucd9000_of_match),
+ 	},
+ 	.probe = ucd9000_probe,
+-	.remove = pmbus_do_remove,
++    .remove = ucd9000_remove,
+ 	.id_table = ucd9000_id,
+ };
+ 

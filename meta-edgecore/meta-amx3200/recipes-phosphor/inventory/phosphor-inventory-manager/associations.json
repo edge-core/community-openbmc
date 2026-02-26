@@ -1,0 +1,526 @@
+[
+    {
+        "path": "system/chassis/motherboard/powersupply0",
+        "endpoints":
+        [
+            {
+                "types":
+                {
+                    "rType": "inventory",
+                    "fType": "sensors"
+                },
+                "paths":
+                [
+                    "/xyz/openbmc_project/sensors/power/PSU1_POUT",
+                    "/xyz/openbmc_project/sensors/voltage/PSU1_VIN",
+                    "/xyz/openbmc_project/sensors/current/PSU1_IOUT",
+                    "/xyz/openbmc_project/sensors/voltage/PSU1_VOUT"
+                ]
+            },
+            {
+                "types":
+                {
+                    "rType": "chassis",
+                    "fType": "all_sensors"
+                },
+                "paths":
+                [
+                    "/xyz/openbmc_project/sensors/power/PSU1_POUT",
+                    "/xyz/openbmc_project/sensors/voltage/PSU1_VIN",
+                    "/xyz/openbmc_project/sensors/current/PSU1_IOUT",
+                    "/xyz/openbmc_project/sensors/voltage/PSU1_VOUT"
+                ]
+            }
+        ]
+    },
+    {
+        "path": "system/chassis/motherboard/powersupply1",
+        "endpoints":
+        [
+            {
+                "types":
+                {
+                    "rType": "inventory",
+                    "fType": "sensors"
+                },
+                "paths":
+                [
+                    "/xyz/openbmc_project/sensors/power/PSU2_POUT",
+                    "/xyz/openbmc_project/sensors/voltage/PSU2_VIN",
+                    "/xyz/openbmc_project/sensors/current/PSU2_IOUT",
+                    "/xyz/openbmc_project/sensors/voltage/PSU2_VOUT"
+                ]
+            },
+            {
+                "types":
+                {
+                    "rType": "chassis",
+                    "fType": "all_sensors"
+                },
+                "paths":
+                [
+                    "/xyz/openbmc_project/sensors/power/PSU2_POUT",
+                    "/xyz/openbmc_project/sensors/voltage/PSU2_VIN",
+                    "/xyz/openbmc_project/sensors/current/PSU2_IOUT",
+                    "/xyz/openbmc_project/sensors/voltage/PSU2_VOUT"
+                ]
+            }
+        ]
+    },
+    {
+        "path": "system/chassis/motherboard/fan0",
+        "endpoints":
+        [
+            {
+                "types":
+                {
+                    "rType": "inventory",
+                    "fType": "sensors"
+                },
+                "paths":
+                [
+                    "/xyz/openbmc_project/sensors/fan_tach/FAN1_FRONT",
+                    "/xyz/openbmc_project/sensors/fan_tach/FAN1_REAR"
+                ]
+            }
+        ]
+    },
+    {
+        "path": "system/chassis/motherboard/fan1",
+        "endpoints":
+        [
+            {
+                "types":
+                {
+                    "rType": "inventory",
+                    "fType": "sensors"
+                },
+                "paths":
+                [
+                    "/xyz/openbmc_project/sensors/fan_tach/FAN2_FRONT",
+                    "/xyz/openbmc_project/sensors/fan_tach/FAN2_REAR"
+                ]
+            }
+        ]
+    },
+    {
+        "path": "system/chassis/motherboard/fan2",
+        "endpoints":
+        [
+            {
+                "types":
+                {
+                    "rType": "inventory",
+                    "fType": "sensors"
+                },
+                "paths":
+                [
+                    "/xyz/openbmc_project/sensors/fan_tach/FAN3_FRONT",
+                    "/xyz/openbmc_project/sensors/fan_tach/FAN3_REAR"
+                ]
+            }
+        ]
+    },
+    {
+        "path": "system/chassis/motherboard/fan3",
+        "endpoints":
+        [
+            {
+                "types":
+                {
+                    "rType": "inventory",
+                    "fType": "sensors"
+                },
+                "paths":
+                [
+                    "/xyz/openbmc_project/sensors/fan_tach/FAN4_FRONT",
+                    "/xyz/openbmc_project/sensors/fan_tach/FAN4_REAR"
+                ]
+            }
+        ]
+    },
+    {
+        "path": "system/chassis/motherboard/fan4",
+        "endpoints":
+        [
+            {
+                "types":
+                {
+                    "rType": "inventory",
+                    "fType": "sensors"
+                },
+                "paths":
+                [
+                    "/xyz/openbmc_project/sensors/fan_tach/FAN5_FRONT",
+                    "/xyz/openbmc_project/sensors/fan_tach/FAN5_REAR"
+                ]
+            }
+        ]
+    },
+    {
+        "path": "system/chassis/motherboard/PSU1_TEMP",
+        "endpoints":
+        [
+            {
+                "types":
+                {
+                    "rType": "inventory",
+                    "fType": "sensors"
+                },
+                "paths":
+                [
+                    "/xyz/openbmc_project/sensors/temperature/PSU1_TEMP"
+                ]
+            }
+        ]
+    },
+    {
+        "path": "system/chassis/motherboard/PSU2_TEMP",
+        "endpoints":
+        [
+            {
+                "types":
+                {
+                    "rType": "inventory",
+                    "fType": "sensors"
+                },
+                "paths":
+                [
+                    "/xyz/openbmc_project/sensors/temperature/PSU2_TEMP"
+                ]
+            }
+        ]
+    },
+    {
+        "path": "system/chassis/motherboard/FAN_TEMP_1",
+        "endpoints":
+        [
+            {
+                "types":
+                {
+                    "rType": "inventory",
+                    "fType": "sensors"
+                },
+                "paths":
+                [
+                    "/xyz/openbmc_project/sensors/temperature/FAN_TEMP_1"
+                ]
+            }
+        ]
+    },
+    {
+        "path": "system/chassis/motherboard/FAN_TEMP_2",
+        "endpoints":
+        [
+            {
+                "types":
+                {
+                    "rType": "inventory",
+                    "fType": "sensors"
+                },
+                "paths":
+                [
+                    "/xyz/openbmc_project/sensors/temperature/FAN_TEMP_2"
+                ]
+            }
+        ]
+    },
+    {
+        "path": "system/chassis/motherboard/TMP75_4d",
+        "endpoints":
+        [
+            {
+                "types":
+                {
+                    "rType": "inventory",
+                    "fType": "sensors"
+                },
+                "paths":
+                [
+                    "/xyz/openbmc_project/sensors/temperature/TMP75_4d"
+                ]
+            }
+        ]
+    },
+    {
+        "path": "system/chassis/motherboard/TMP75_4d_critical",
+        "endpoints":
+        [
+            {
+                "types":
+                {
+                    "rType": "inventory",
+                    "fType": "sensors"
+                },
+                "paths":
+                [
+                    "/xyz/openbmc_project/sensors/temperature/TMP75_4d_critical"
+                ]
+            }
+        ]
+    },
+ 
+    {
+        "path": "system/chassis/motherboard/TMP75_4d_warning",
+        "endpoints":
+        [
+            {
+                "types":
+                {
+                    "rType": "inventory",
+                    "fType": "sensors"
+                },
+                "paths":
+                [
+                    "/xyz/openbmc_project/sensors/temperature/TMP75_4d_warning"
+                ]
+            }
+        ]
+    },
+    {
+        "path": "system/chassis/motherboard/TMP75_4e",
+        "endpoints":
+        [
+            {
+                "types":
+                {
+                    "rType": "inventory",
+                    "fType": "sensors"
+                },
+                "paths":
+                [
+                    "/xyz/openbmc_project/sensors/temperature/TMP75_4e"
+                ]
+            }
+        ]
+    },
+    {
+        "path": "system/chassis/motherboard/TMP75_4e_critical",
+        "endpoints":
+        [
+            {
+                "types":
+                {
+                    "rType": "inventory",
+                    "fType": "sensors"
+                },
+                "paths":
+                [
+                    "/xyz/openbmc_project/sensors/temperature/TMP75_4e_critical"
+                ]
+            }
+        ]
+    },
+    {
+        "path": "system/chassis/motherboard/TMP75_4e_warning",
+        "endpoints":
+        [
+            {
+                "types":
+                {
+                    "rType": "inventory",
+                    "fType": "sensors"
+                },
+                "paths":
+                [
+                    "/xyz/openbmc_project/sensors/temperature/TMP75_4e_warning"
+                ]
+            }
+        ]
+    },
+    {
+        "path": "system/chassis/motherboard/LM75_4b",
+        "endpoints":
+        [
+            {
+                "types":
+                {
+                    "rType": "inventory",
+                    "fType": "sensors"
+                },
+                "paths":
+                [
+                    "/xyz/openbmc_project/sensors/temperature/LM75_4b"
+                ]
+            }
+        ]
+    },
+    {
+        "path": "system/chassis/motherboard/TMP432_4c",
+        "endpoints":
+        [
+            {
+                "types":
+                {
+                    "rType": "inventory",
+                    "fType": "sensors"
+                },
+                "paths":
+                [
+                    "/xyz/openbmc_project/sensors/temperature/TMP432_4c"
+                ]
+            }
+        ]
+    },
+    {
+        "path": "system/chassis/motherboard/LM75_48",
+        "endpoints":
+        [
+            {
+                "types":
+                {
+                    "rType": "inventory",
+                    "fType": "sensors"
+                },
+                "paths":
+                [
+                    "/xyz/openbmc_project/sensors/temperature/LM75_48"
+                ]
+            }
+        ]
+    },
+    {
+        "path": "system/chassis/motherboard/LM75_48_critical",
+        "endpoints":
+        [
+            {
+                "types":
+                {
+                    "rType": "inventory",
+                    "fType": "sensors"
+                },
+                "paths":
+                [
+                    "/xyz/openbmc_project/sensors/temperature/LM75_48_critical"
+                ]
+            }
+        ]
+    },
+ 
+    {
+        "path": "system/chassis/motherboard/LM75_48_warning",
+        "endpoints":
+        [
+            {
+                "types":
+                {
+                    "rType": "inventory",
+                    "fType": "sensors"
+                },
+                "paths":
+                [
+                    "/xyz/openbmc_project/sensors/temperature/LM75_48_warning"
+                ]
+            }
+        ]
+    },
+
+
+
+
+    {
+        "path": "system/chassis/motherboard/LM75_4B",
+        "endpoints":
+        [
+            {
+                "types":
+                {
+                    "rType": "inventory",
+                    "fType": "sensors"
+                },
+                "paths":
+                [
+                    "/xyz/openbmc_project/sensors/temperature/LM75_4B"
+                ]
+            }
+        ]
+    },
+    {
+        "path": "system/chassis/motherboard/LM75_4e",
+        "endpoints":
+        [
+            {
+                "types":
+                {
+                    "rType": "inventory",
+                    "fType": "sensors"
+                },
+                "paths":
+                [
+                    "/xyz/openbmc_project/sensors/temperature/LM75_4e"
+                ]
+            }
+        ]
+    },
+    {
+        "path": "system/chassis/motherboard/LM75_4f",
+        "endpoints":
+        [
+            {
+                "types":
+                {
+                    "rType": "inventory",
+                    "fType": "sensors"
+                },
+                "paths":
+                [
+                    "/xyz/openbmc_project/sensors/temperature/LM75_4f"
+                ]
+            }
+        ]
+    },
+    {
+        "path": "system/chassis",
+        "endpoints":
+        [
+            {
+                "types":
+                {
+                    "rType": "chassis",
+                    "fType": "all_sensors"
+                },
+                "paths":
+                [
+                    "/xyz/openbmc_project/sensors/fan_tach/FAN1_FRONT",
+                    "/xyz/openbmc_project/sensors/fan_tach/FAN1_REAR",
+                    "/xyz/openbmc_project/sensors/fan_tach/FAN2_FRONT",
+                    "/xyz/openbmc_project/sensors/fan_tach/FAN2_REAR",
+                    "/xyz/openbmc_project/sensors/fan_tach/FAN3_FRONT",
+                    "/xyz/openbmc_project/sensors/fan_tach/FAN3_REAR",
+                    "/xyz/openbmc_project/sensors/fan_tach/FAN4_FRONT",
+                    "/xyz/openbmc_project/sensors/fan_tach/FAN4_REAR",
+                    "/xyz/openbmc_project/sensors/fan_tach/FAN5_FRONT",
+                    "/xyz/openbmc_project/sensors/fan_tach/FAN5_REAR",
+
+                    "/xyz/openbmc_project/sensors/voltage/PSU1_VIN",
+                    "/xyz/openbmc_project/sensors/voltage/PSU1_VOUT",
+                    "/xyz/openbmc_project/sensors/current/PSU1_IOUT",
+                    "/xyz/openbmc_project/sensors/power/PSU1_POUT",
+                    "/xyz/openbmc_project/sensors/voltage/PSU2_VIN",
+                    "/xyz/openbmc_project/sensors/voltage/PSU2_VOUT",
+                    "/xyz/openbmc_project/sensors/current/PSU2_IOUT",
+                    "/xyz/openbmc_project/sensors/power/PSU2_POUT",
+
+                    "/xyz/openbmc_project/sensors/temperature/PSU1_TEMP",
+                    "/xyz/openbmc_project/sensors/temperature/PSU2_TEMP",
+                    "/xyz/openbmc_project/sensors/temperature/FAN_TEMP_1",
+                    "/xyz/openbmc_project/sensors/temperature/FAN_TEMP_2",
+                    "/xyz/openbmc_project/sensors/temperature/TMP75_4d",
+                    "/xyz/openbmc_project/sensors/temperature/TMP75_4d_critical",
+                    "/xyz/openbmc_project/sensors/temperature/TMP75_4d_warning",
+                    "/xyz/openbmc_project/sensors/temperature/TMP75_4e",
+                    "/xyz/openbmc_project/sensors/temperature/TMP75_4e_critical",
+                    "/xyz/openbmc_project/sensors/temperature/TMP75_4e_warning",
+                    "/xyz/openbmc_project/sensors/temperature/LM75_4b",
+                    "/xyz/openbmc_project/sensors/temperature/TMP432_4c",
+                    "/xyz/openbmc_project/sensors/temperature/LM75_48",
+                    "/xyz/openbmc_project/sensors/temperature/LM75_48_critical",
+                    "/xyz/openbmc_project/sensors/temperature/LM75_48_warning",
+                    "/xyz/openbmc_project/sensors/temperature/LM75_4B",
+                    "/xyz/openbmc_project/sensors/temperature/LM75_4e",
+                    "/xyz/openbmc_project/sensors/temperature/LM75_4f"
+                ]
+            }
+        ]
+    }
+]

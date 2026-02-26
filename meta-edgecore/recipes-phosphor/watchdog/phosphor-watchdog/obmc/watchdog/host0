@@ -1,0 +1,5 @@
+DEVPATH=/xyz/openbmc_project/watchdog/host0
+SERVICE=xyz.openbmc_project.Watchdog
+POWEROFF="xyz.openbmc_project.State.Watchdog.Action.PowerOff=wdt-host-shutdown@0.service"
+HARDRESET="xyz.openbmc_project.State.Watchdog.Action.HardReset=wdt-host-hard_reset@0.service"
+POWERCYCLE="xyz.openbmc_project.State.Watchdog.Action.PowerCycle=wdt-host-power_cycle@0.service"

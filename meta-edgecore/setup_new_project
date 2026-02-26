@@ -1,0 +1,111 @@
+#!/bin/bash
+
+BASEDIR=$(dirname "$0")
+
+# Check if 'column' command is present
+COLUMN_CMD=$(which column || true)
+if [ -z "$COLUMN_CMD" ]; then
+    # If it is not, use 'cat'
+    COLUMN=( "$(which cat)" )
+else
+    EXPAND_CMD=$(which expand || true)
+    if [ -n "$EXPAND_CMD" ]; then
+        COLUMN=( "sh" "-c" "$COLUMN_CMD | $EXPAND_CMD" )
+    else
+        COLUMN=( "$COLUMN_CMD" )
+    fi
+fi
+
+function machine() {
+    local cfg name
+    local configs
+
+    configs="$(find $BASEDIR/meta-* -path "*/conf/machine/*.conf")"
+
+    for cfg in $configs; do
+        name=${cfg##*/}
+        name=${name%.conf}
+
+        echo "${name}"
+    done
+
+    return 0
+}
+
+function show_all_accton_project() {
+    echo Target machine must be specified. Use one of:
+    echo
+    machine | sort | sed "s/qemu[^[:space:]]*//" | "${COLUMN[@]}"
+    echo
+}
+
+function create_new_accton_project() {
+    local sample_project new_project configs 
+
+    # Input sample and new project name
+    printf "Please select your sameple project : "
+    read sample_project
+
+    printf "Your new project name : "
+    read new_project
+    echo
+
+    configs=$(machine)
+    # check sample project exsit
+    echo "$configs" | grep -i "$sample_project" > /dev/null
+    if [ "$?" != 0 ]; then
+        echo "Not found project name $sample_project !"
+        echo
+        return 1
+    fi
+
+    echo "$configs" | grep -i "$new_project" > /dev/null
+    if [ "$?" == 0 ]; then
+        echo "New project $new_project already exist !"
+        echo
+        return 1
+    fi
+
+    echo "Copy $BASEDIR/meta-$new_project ===> $BASEDIR/meta-$sample_project"
+    cp -r "$BASEDIR/meta-$sample_project" "$BASEDIR/meta-$new_project"
+
+    echo "Replace $BASEDIR/meta-$new_project content $sample_project ===> $new_project"
+    find "$BASEDIR/meta-$new_project" -type f -exec sed -i 's/'"$sample_project"'/'"$new_project"'/gi' {} \;
+
+    echo "Move $BASEDIR/meta-$new_project files name $sample_project ===> $new_project"
+    find "$BASEDIR/meta-$new_project" -name '*'"$sample_project"'*' -exec bash -c 'mv "$1" "${1/'"$sample_project"'/'"$new_project"'}"' -- {} \;
+    find "$BASEDIR/meta-$new_project" -name '*'"$sample_project"'*' -exec bash -c 'mv "$1" "${1/'"$sample_project"'/'"$new_project"'}"' -- {} \;
+    echo
+    echo Done
+    echo
+}
+
+
+function check_parameter() {
+    case $1 in
+        -l|--list)
+            show_all_accton_project
+            exit "$?"
+            ;;
+        -c|--create)
+            create_new_accton_project
+            exit "$?"
+            ;;
+        *)
+            usage
+            exit 1
+            ;;
+    esac
+}
+
+
+function main() {
+    if [ "$#" == "0" ]; then
+        show_all_accton_project
+        create_new_accton_project
+        exit "$?"
+    fi
+    check_parameter $@
+}
+
+main $@

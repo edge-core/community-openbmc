@@ -1,0 +1,90 @@
+From c841b275f07fa9989419cbe4bcd9372015f27332 Mon Sep 17 00:00:00 2001
+From: simon_fan <simon_fan@accton.com>
+Date: Mon, 27 Oct 2025 11:10:27 +0800
+Subject: [PATCH] change PostCode to hex
+
+---
+ inc/post_code.hpp |  1 +
+ src/post_code.cpp | 36 ++++++++++++++++++++++++++++++++++--
+ 2 files changed, 35 insertions(+), 2 deletions(-)
+
+diff --git a/inc/post_code.hpp b/inc/post_code.hpp
+index 6cbeb57..95133fc 100644
+--- a/inc/post_code.hpp
++++ b/inc/post_code.hpp
+@@ -52,6 +52,7 @@ using EventPtr = std::unique_ptr<sd_event, EventDeleter>;
+ using primarycode_t = uint64_t;
+ using secondarycode_t = std::vector<uint8_t>;
+ using postcode_t = std::tuple<primarycode_t, secondarycode_t>;
++using postcode_str = std::map<uint64_t, std::string>;
+ namespace fs = std::filesystem;
+ namespace StateServer = sdbusplus::xyz::openbmc_project::State::server;
+ 
+diff --git a/src/post_code.cpp b/src/post_code.cpp
+index 66d7173..db57521 100644
+--- a/src/post_code.cpp
++++ b/src/post_code.cpp
+@@ -139,6 +139,16 @@ void PostCode::savePostCodes(postcode_t code)
+     return;
+ }
+ 
++int ec_int_to_str(uint64_t code, std::string &stringCode)
++{
++    char strCode[20];
++    int ret = 0;
++
++    ret = sprintf(strCode, "0x%llx", code);
++    stringCode.assign(strCode, ret);
++    return 0;
++}
++
+ fs::path PostCode::serialize(const fs::path& path)
+ {
+     try
+@@ -155,9 +165,18 @@ fs::path PostCode::serialize(const fs::path& path)
+         cereal::JSONOutputArchive cntArchive(osCnt);
+         cntArchive(count);
+ 
++        postcode_str post_str;
++        std::transform(postCodes.begin(), postCodes.end(),
++                       std::inserter(post_str, post_str.end()),
++                       [](const auto& kv) {
++                            std::pair<uint64_t, std::string> pair;
++                            pair.first = kv.first;
++                            ec_int_to_str(std::get<0>(kv.second), pair.second);
++                            return pair;
++                       });
+         std::ofstream osPostCodes(path / std::to_string(currentBootCycleIndex));
+         cereal::JSONOutputArchive oarchivePostCodes(osPostCodes);
+-        oarchivePostCodes(postCodes);
++        oarchivePostCodes(post_str);
+         lineNum++;
+     }
+     catch (const cereal::Exception& e)
+@@ -206,9 +225,22 @@ bool PostCode::deserializePostCodes(const fs::path& path,
+     {
+         if (fs::exists(path))
+         {
++            postcode_str post_str;
+             std::ifstream is(path, std::ios::in | std::ios::binary);
+             cereal::JSONInputArchive iarchive(is);
+-            iarchive(codes);
++            iarchive(post_str);
++
++            std::transform(post_str.begin(), post_str.end(),
++                       std::inserter(codes, codes.end()),
++                       [](const auto& kv) {
++                            std::pair<uint64_t, postcode_t> pair;
++                            secondarycode_t sec;
++                            pair.first = kv.first;
++                            pair.second = std::make_tuple(
++                                          strtoll(kv.second.c_str(), NULL, 16), sec);
++                            return pair;
++                       });
++
+             return true;
+         }
+         return false;
+-- 
+2.34.1
+

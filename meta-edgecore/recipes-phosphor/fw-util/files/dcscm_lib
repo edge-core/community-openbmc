@@ -1,0 +1,327 @@
+#!/bin/bash
+#
+# Copyright 2020-present Accton. All Rights Reserved.
+# For Project DCSCM
+#
+#####################################################
+
+PATH=/sbin:/bin:/usr/sbin:/usr/bin:/usr/local/bin
+
+# shellcheck disable=SC1091
+# shellcheck disable=SC2152
+if [ -f "/usr/local/lib/common_lib" ]; then
+    source /usr/local/lib/common_lib
+fi
+
+UPDATE_LOG="/tmp/dcscm_update.log"
+DCSCM_CPLD_BUS=6
+DCSCM_CPLD_ADDR=0x60
+PFR_MAILBOX_BUS=4
+PFR_MAILBOX_ADDR=0x38
+Ver_Maj_Reg=0x1
+#Ver_Min_Reg=0x2
+ASPEED_JTAG="/dev/jtag0"
+ASPEED_GPIO="aspeed-gpio"
+ASPEED_SPI_BIND="/sys/bus/platform/drivers/ASPEED_FMC_SPI/bind"
+ASPEED_SPI_UNBIND="/sys/bus/platform/drivers/ASPEED_FMC_SPI/unbind"
+
+# $1: DCSCM component
+get_dcscm_version() {
+    local dcscm_component=$1
+    local ret
+    local ver
+    local bmc_mtd_label="bmc"
+    local bios_mtd_label="bios"
+
+    if [ "$dcscm_component" = "bmc" ]; then
+        #
+        ver=$(cut -d " " -f 1-4 /etc/issue)
+        ret=$?
+    elif [ "$dcscm_component" = "bios" ]; then
+        #
+        printk_ori=$(get_printk_level)
+        set_printk_level "6 4 1 7"
+        
+        do_dcscm_config "bios"
+        bios_mtd_dev_name=$(get_mtd_dev_name $bios_mtd_label)
+        ret=$?
+        if [ "$bios_mtd_dev_name" = "" ]; then
+            ver=""
+        else
+            dev_mtd="/dev/$bios_mtd_dev_name"
+            ver=$(dd if="$dev_mtd" skip=99000 count=1000 2>/dev/null | \
+                strings | grep -E "Ver:" | tr "ver: " "\n" | tail -n1)
+            ret=$?
+        fi
+        reset_dcscm_config "bios"
+        set_printk_level "$printk_ori"
+    elif [ "$dcscm_component" = "pfr" ]; then
+        #
+        ver=$(i2cget -f -y "$PFR_MAILBOX_BUS" "$PFR_MAILBOX_ADDR" "$Ver_Maj_Reg" 2> /dev/null)
+        ret=$?
+    elif [ "$dcscm_component" = "dcscm_cpld" ]; then
+        #
+        ver_maj=$(i2cget -f -y "$DCSCM_CPLD_BUS" "$DCSCM_CPLD_ADDR" "$Ver_Maj_Reg" 2> /dev/null)
+        ver=$(echo "$ver_maj")
+        ret=$?
+    else
+        return 1
+    fi
+
+    echo "$ver"
+    return "$ret"
+}
+
+# $1: dcscm component
+do_dcscm_version() {
+    local component=$1
+    local component_list
+    local ver
+    local ver_list
+    local ret
+    local arry_cnt=0
+
+    if [ "$component" = "all" ] || [ "$component" = "" ]; then
+        component_list=$(get_all_component_list dcscm)
+        for compo in $component_list
+        do
+            # shellcheck disable=SC2001
+            compo=$(echo "$compo" | sed s/[[:space:]]//g)
+            ver=$(get_dcscm_version "$compo"  | tr "\n" " ")
+            ver_list+=("$ver")
+        done
+        ret=$FW_STATUS_SUCCESS
+    else
+        component_list="$component"
+        ver=$(get_dcscm_version "$component_list")
+        ret=$?
+        ver_list+=("$ver")
+        if [ "$ret" -eq 1 ]; then
+            return "$ret"
+        fi
+        ret=$FW_STATUS_SUCCESS
+    fi
+
+    for comp in $component_list
+    do
+        # shellcheck disable=SC2001
+        comp=$(echo "$comp" | sed s/[[:space:]]//g)
+        echo -n >&2 "${comp^^} "
+        echo >&2 "Version: ${ver_list[$arry_cnt]}"
+        ((arry_cnt++))
+    done
+
+    return "$ret"
+}
+
+# $1: component
+# $2: image path
+do_dcscm_update() {
+    local component=$1
+    local imag=$2
+    local label
+    local dev_mtd
+    local ret_valid
+    local ret_config
+    local ret
+    local upd_str
+    local upd_cmd
+
+    is_valid_image "$imag"
+    ret_valid=$?
+    if [ "$ret_valid" -ne 0 ]; then
+        echo >&2 "$imag is not a valid $component image or is not exist"
+        return "$FW_STATUS_FAILURE"
+    fi
+
+    if [ "$component" = "bmc" ] || [ "$component" = "bmc_all" ] || [ "$component" = "bios" ] || [ "$component" = "pfr" ]; then
+        if [ "$(aspeed-pfr-tool -s | grep "UFM Provisioned")" = "" ]; then
+            echo "Please do provision first and reboot BMC:"
+            echo "  => aspeed-pfr-tool -p /usr/share/pfrconfig/rk_pub.pem; reboot"
+            return 1
+        fi
+    
+        case $component in
+            "bmc")
+                label="img-stg"
+                upd_str="Start to Update BMC(Active) by PFR ... Please wait about 10 mins for auto restart"
+                upd_cmd="aspeed-pfr-tool -b 4 -w 0x13 0x08"
+            ;;
+            "bmc_all")
+                label="img-stg"
+                upd_str="Start to Update BMC(Active + Recovery + Dynamic) by PFR ... Please wait about 15 mins for auto restart"
+                upd_cmd="aspeed-pfr-tool -b 4 -w 0x13 0x58"
+            ;;
+            "bios")
+                label="pch-stg"
+                upd_str="Start to Update BIOS(Active + Dynamic) by PFR ... Please wait about 10 mins for auto restart"
+                upd_cmd="aspeed-pfr-tool -b 4 -w 0x13 0x41"
+                
+                #printk_ori=$(get_printk_level)
+                #set_printk_level "6 4 1 7"
+                #do_dcscm_config "bios"
+            ;;
+            "pfr")
+                label="pfr-stg"
+                upd_str="Start to Update PFR ... Please wait about 2 mins for auto restart"
+                upd_cmd="aspeed-pfr-tool -b 4 -w 0x13 0x04"
+            ;;
+            *)
+                echo "Not Supported"
+                return 1
+            ;;
+        esac
+        #if [ "$component" = "bmc" ]; then
+        #    label="img-stg"
+        ##elif [ "$bmc_component" = "altbmc" ]; then
+        ##    label="alt-bmc"
+        #elif [ "$bmc_component" = "pfr" ]; then
+        #    label="pfr-stg"
+        #else
+        #    echo "Not Supported"
+        #    return 1
+        #fi
+        
+        #is_valid_image "$imag"
+        #ret_valid=$?
+        #if [ "$ret_valid" -ne 0 ]; then
+        #    echo >&2 "$imag is not a valid $component image or is not exist"
+        #    return "$FW_STATUS_FAILURE"
+        #fi
+        
+        mtd_dev_name=$(get_mtd_dev_name "$label")
+        if [ "$mtd_dev_name" = "" ]; then
+            echo >&2 "Failed to get device for $label"
+            return "$FW_STATUS_FAILURE"
+        fi
+        
+        logger -t -p user.crit "${component^^} fw upgrade initiated"
+        
+        dev_mtd="/dev/$mtd_dev_name"
+        echo >&2 "Flashing to device: $dev_mtd"
+        flashcp -v "$imag" "$dev_mtd"
+        ret=$?
+        if [ "$ret" -eq 0 ]; then
+            logger -t -p user.crit "${component^^} fw upgrade completed."
+            echo ""
+            echo >&2 "$upd_str"
+            sleep 1
+            ${upd_cmd}
+        else
+            logger -t -p user.crit "${component^^} fw upgrade fail."
+        fi
+    elif [ "$component" = "dcscm_cpld" ]; then
+        logger -t -p user.crit "${component^^} fw upgrade initiated"
+        # Use GPIO to emulate JTAG
+        do_dcscm_config "$component"
+        ispvm dll /usr/lib/libcpldupdate_dll_gpio.so "$imag" \
+            --tms CPLD_TMS --tdo CPLD_TDO --tdi CPLD_TDI --tck CPLD_TCK | tee "$UPDATE_LOG"
+        ret=$(cat < "$UPDATE_LOG" | grep "PASS")
+        
+        if [ "$ret" = "" ]; then
+            ret=$FW_STATUS_FAILURE
+        else
+            ret=$FW_STATUS_SUCCESS
+            rm -f "$UPDATE_LOG"
+        fi
+        
+        if [ "$ret" -eq 0 ]; then
+            logger -t -p user.crit "${component^^} fw upgrade completed."
+        else
+            logger -t -p user.crit "${component^^} fw upgrade fail."
+        fi
+        reset_dcscm_config "$component"
+    fi
+    
+    return "$ret"
+}
+
+# $1: component
+reset_dcscm_config() {
+    local component=$1
+    local ret
+
+    if [ "$component" = "dcscm_cpld" ]; then
+        # Switch JTAG pin to cable; 0 for Cable, 1 for BMC
+        gpio_set_value BMC_CPLD_UPGRADE 0
+        ret=$?
+        # Unexport BMC_CPLD_UPGRADE pin
+        gpio_unexport BMC_CPLD_UPGRADE 2&> /dev/null
+        ret=$((ret | $?))
+
+        # Use GPIO Group_O to emulate JTAG
+        gpio_unexport CPLD_TDI 2&> /dev/null
+        ret=$((ret | $?))
+        gpio_unexport CPLD_TCK 2&> /dev/null
+        ret=$((ret | $?))
+        gpio_unexport CPLD_TMS 2&> /dev/null
+        ret=$((ret | $?))
+        gpio_unexport CPLD_TDO 2&> /dev/null
+        ret=$((ret | $?))
+        
+    elif [ "$component" = "bios" ]; then
+        # Unbind BMC SPI1 CS0 driver
+        echo "1e630000.spi" > "$ASPEED_SPI_UNBIND" 2> /dev/null
+        ret=$?
+        # Switch BIOS SPI pin to CPU; 0 for CPU, 1 for BMC
+        gpio_set_value BMC_CPUBMC_SPIMUX_SEL 0
+        ret=$((ret | $?))
+        # Unexport BMC_CPUBMC_SPIMUX_SEL pin
+        gpio_unexport BMC_CPUBMC_SPIMUX_SEL 2&> /dev/null
+        ret=$((ret | $?))
+    else
+        return 1
+    fi
+
+    return "$ret"
+}
+
+# $1: component
+do_dcscm_config() {
+    local component=$1
+    local ret
+
+    if [ "$component" = "dcscm_cpld" ]; then
+        # Export BMC_CPLD_UPGRADE pin to switch JTAG pin to BMC or Cable
+        gpio_unexport BMC_CPLD_UPGRADE 2&> /dev/null
+        gpio_export_by_name "${ASPEED_GPIO}" GPIOO4 BMC_CPLD_UPGRADE 2&> /dev/null
+        ret=$?
+
+        # Use GPIO Group_O to emulate JTAG
+        gpio_unexport CPLD_TDI 2&> /dev/null
+        gpio_export_by_name "${ASPEED_GPIO}" GPIOO3 CPLD_TDI 2&> /dev/null
+        ret=$((ret | $?))
+        gpio_unexport CPLD_TCK 2&> /dev/null
+        gpio_export_by_name "${ASPEED_GPIO}" GPIOO2 CPLD_TCK 2&> /dev/null
+        ret=$((ret | $?))
+        gpio_unexport CPLD_TMS 2&> /dev/null
+        gpio_export_by_name "${ASPEED_GPIO}" GPIOO1 CPLD_TMS 2&> /dev/null
+        ret=$((ret | $?))
+        gpio_unexport CPLD_TDO 2&> /dev/null
+        gpio_export_by_name "${ASPEED_GPIO}" GPIOO0 CPLD_TDO 2&> /dev/null
+        ret=$((ret | $?))
+
+        # Switch JTAG pin to BMC; 0 for Cable, 1 for BMC
+        gpio_set_value BMC_CPLD_UPGRADE 1
+        ret=$((ret | $?))
+        
+    elif [ "$component" = "bios" ]; then
+        # Export BMC_CPUBMC_SPIMUX_SEL to switch BIOS SPI pin to BMC or CPU
+        gpio_unexport BMC_CPUBMC_SPIMUX_SEL 2&> /dev/null
+        gpio_export_by_name "${ASPEED_GPIO}" GPIOB4 BMC_CPUBMC_SPIMUX_SEL 2&> /dev/null
+        ret=$?
+        # Switch BIOS SPI pin to BMC; 0 for CPU, 1 for BMC
+        gpio_set_value BMC_CPUBMC_SPIMUX_SEL 1
+        ret=$((ret | $?))
+
+        # Bind BMC SPI1 CS0 driver
+        echo "1e630000.spi" > "$ASPEED_SPI_UNBIND" 2> /dev/null
+        echo "1e630000.spi" > "$ASPEED_SPI_BIND" 2> /dev/null
+        ret=$((ret | $?))
+    else
+        return 1
+    fi
+
+    return "$ret"
+}
+

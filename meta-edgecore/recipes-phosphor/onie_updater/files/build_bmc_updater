@@ -1,0 +1,125 @@
+#!/bin/sh
+
+#
+#  Copyright (C) 2019 Accton Technology Corporation
+#
+
+#macine name
+machine_name="accton_$1"
+input_dir="$2/input"
+bmc_update_image="$3" #Change bmc image(input dir) name here.
+output_dir="$2/output"
+installer_dir="$2/installer"
+recovery_get_version="$4"
+
+# write machine config into machine.conf file
+echo "image_arch=x86_64" > $input_dir/machine.conf
+echo "image_machine=$machine_name" >> $input_dir/machine.conf
+echo "image_machine_rev=0" >> $input_dir/machine.conf
+echo "bmc_firmware_file=$bmc_update_image" >> $input_dir/machine.conf
+
+[ -r $input_dir/machine.conf ] || {
+    echo "Error: machine.conf is not valid in $input_dir!"
+    exit 1
+}
+. $input_dir/machine.conf
+[ -d $output_dir ] || {
+    echo "Creating output dir: $output_dir..."
+    mkdir -p $output_dir
+}
+[ -r $installer_dir/sharch_body.sh ] || {
+    echo "Error: sharch_body.sh is not valid in $installer_dir!"
+    exit 1
+}
+[ -r $installer_dir/install.sh ] || {
+    echo "Error: install.sh is not valid in $installer_dir/ !"
+    exit 1
+}
+
+if [  -z "$recovery_get_version" ]; then
+    #Calculate bmc version, ex: 0.2.5 ---> 00.02.05h
+    bmc_image_version=`tar xfO $input_dir/$bmc_update_image MANIFEST|grep version`
+    echo "$bmc_image_version"
+    ver1=`echo $bmc_image_version|awk -F "=" '{print $2}'|awk -F "." '{print $1}'`
+    ver2=`echo $bmc_image_version|awk -F "=" '{print $2}'|awk -F "." '{print $2}'`
+    ver3=`echo $bmc_image_version|awk -F "=" '{print $2}'|awk -F "." '{print $3}'`
+    bmc_image_version=`printf '%02d.%02d.%02dh' $ver1 $ver2 $ver3`
+
+    echo "image_version=$bmc_image_version" >> $input_dir/machine.conf
+    bmc_installer="$1_obmc_v${bmc_image_version}_firmimg_ast2600.updater"
+else
+    echo "image_version=$recovery_get_version" >> $input_dir/machine.conf
+    bmc_installer="$1_obmc_v${recovery_get_version}_recovery.updater"
+fi
+
+output_file="$output_dir/$bmc_installer"
+
+echo "Creating updater: $bmc_installer..."
+tmp_dir=
+clean_up()
+{
+    rm -rf $tmp_dir
+    exit $1
+}
+
+echo -n "Building self-extracting install image ."
+##tmp_dir=$(mktemp --directory)
+tmp_dir="$2/tmp"   #for bitbake build environment.
+
+if [ ! -d $tmp_dir ]; then
+    echo "Creating tmp folder: $tmp_dir..."
+    mkdir -p $tmp_dir
+else
+    echo "clean the tmp folder"
+    rm -rf $tmp_dir/* 
+fi
+
+tmp_installdir="$tmp_dir/accton_installer"
+mkdir $tmp_installdir || clean_up 1
+
+tool_list="\
+	$installer_dir/ssh-keyscan \
+	$installer_dir/sshpass"
+
+file_list="\
+	$input_dir/$bmc_firmware_file \
+	$input_dir/machine.conf \
+	$installer_dir/install.sh"
+
+for f in $file_list $tool_list; do
+    cp $f $tmp_installdir || clean_up 1
+    echo -n "."
+done
+
+sharch="$tmp_dir/sharch.tar"
+tar -C $tmp_dir -czf $sharch accton_installer || {
+    echo "Error: Problems creating $sharch archive"
+    clean_up 1
+}
+rm -rf $tmp_installdir
+echo -n "."
+
+
+[ -f "$sharch" ] || {
+    echo "Error: $sharch not found"
+    clean_up 1
+}
+
+sha1=$(cat $sharch | sha1sum | awk '{print $1}')
+echo -n "."
+cp $installer_dir/sharch_body.sh $output_file || {
+    echo "Error: Problems copying sharch_body.sh"
+    clean_up 1
+}
+
+# Replace variables in the sharch template
+sed -i -e "s/%%IMAGE_SHA1%%/$sha1/" $output_file
+echo -n "."
+cat $sharch >> $output_file
+echo " Done!!" && sleep 1
+echo "sha1 = $sha1"
+echo "Success: $bmc_installer image is ready in $output_dir:"
+ls -l $output_file
+cat $input_dir/machine.conf
+
+clean_up 0

@@ -1,0 +1,12 @@
+diff --git a/watchdog.cpp b/watchdog.cpp
+index c401022..ecafe47 100644
+--- a/src/watchdog.cpp
++++ b/src/watchdog.cpp
+@@ -134,7 +134,7 @@ void Watchdog::timeOutHandler()
+         try
+         {
+             auto method = bus.new_method_call(SYSTEMD_SERVICE, SYSTEMD_ROOT,
+-                                              SYSTEMD_INTERFACE, "StartUnit");
++                                              SYSTEMD_INTERFACE, "RestartUnit"); /* be sure it will execute */
+             method.append(target->second);
+             method.append("replace");

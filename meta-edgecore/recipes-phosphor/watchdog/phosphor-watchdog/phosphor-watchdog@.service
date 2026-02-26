@@ -1,0 +1,11 @@
+[Unit]
+Description=Phosphor IPMI Host %i Watchdog
+
+[Service]
+Restart=always
+EnvironmentFile={envfiledir}/obmc/watchdog/host%i
+ExecStart=/usr/bin/env phosphor-watchdog --continue --service=${{SERVICE}} --path=${{DEVPATH}} -a ${{POWEROFF}} ${{HARDRESET}} ${{POWERCYCLE}}
+SyslogIdentifier=phosphor-watchdog@host%i
+
+[Install]
+WantedBy=multi-user.target

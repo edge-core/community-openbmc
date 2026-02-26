@@ -1,0 +1,38 @@
+diff --git a/storagehandler.cpp b/storagehandler.cpp
+index 08fdda7..200dece 100644
+--- a/storagehandler.cpp
++++ b/storagehandler.cpp
+@@ -10,6 +10,8 @@
+ #include <arpa/inet.h>
+ #include <mapper.h>
+ #include <systemd/sd-bus.h>
++#include <fstream>
++#include <sstream>
+ 
+ #include <algorithm>
+ #include <chrono>
+@@ -279,13 +281,23 @@ ipmi::RspType<uint8_t,  // SEL revision.
+     constexpr uint32_t eraseTimeStamp = ipmi::sel::invalidTimeStamp;
+     constexpr uint3_t reserved{0};
+ 
++constexpr auto chkLogBufferFullFile = "/run/initramfs/rw/cow/edgecore/selLogFull";
++    bool isLogBufferFull = false;
++    std::ifstream chkLogBuf(chkLogBufferFullFile);
++    std::string line;
++    if( getline(chkLogBuf, line) ){
++        std::istringstream ss(line);
++        ss >> isLogBufferFull;
++    }
++    chkLogBuf.close();
++
+     return ipmi::responseSuccess(
+         selVersion, entries, freeSpace, addTimeStamp, eraseTimeStamp,
+         ipmi::sel::operationSupport::getSelAllocationInfo,
+         ipmi::sel::operationSupport::reserveSel,
+         ipmi::sel::operationSupport::partialAddSelEntry,
+         ipmi::sel::operationSupport::deleteSel, reserved,
+-        ipmi::sel::operationSupport::overflow);
++        isLogBufferFull);
+ }
+ 
+ ipmi_ret_t getSELEntry(ipmi_netfn_t, ipmi_cmd_t, ipmi_request_t request,

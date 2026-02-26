@@ -1,0 +1,508 @@
+#!/bin/bash
+#
+# Copyright 2020-present Accton. All Rights Reserved.
+#
+# This program file is free software; you can redistribute it and/or modify it
+# under the terms of the GNU General Public License as published by the
+# Free Software Foundation; version 2 of the License.
+#
+# This program is distributed in the hope that it will be useful, but WITHOUT
+# ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or
+# FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License
+# for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with this program in a file named COPYING; if not, write to the
+# Free Software Foundation, Inc.,
+# 51 Franklin Street, Fifth Floor,
+# Boston, MA 02110-1301 USA
+#
+# Copyright 2020-present Accton. All Rights Reserved.
+# For Project DCSCM
+#
+#####################################################
+
+PATH=/sbin:/bin:/usr/sbin:/usr/bin:/usr/local/bin
+
+# shellcheck disable=SC1091
+# shellcheck disable=SC2152
+if [ -f "/usr/local/lib/common_lib" ]; then
+    source /usr/local/lib/common_lib
+fi
+
+FPGA_ADDR=0x60
+FPGA_RELAY_ADDR=0x77
+MB_CPLD_ADDR=0x71
+#MB_RELAY_ADDR=0x72
+MB0_CPLD_BUS=18
+MB1_CPLD_BUS=43
+FAN_CPLD_ADDR=0x33
+FAN0_CPLD_BUS=22
+FAN1_CPLD_BUS=47
+LC_CPLD_ADDR=0x68
+#LC_RELAY_ADDR=0x73
+LC0_CPLD_BUS=83
+LC1_CPLD_BUS=88
+LC2_CPLD_BUS=93
+LC3_CPLD_BUS=98
+LC4_CPLD_BUS=103
+LC5_CPLD_BUS=108
+LC6_CPLD_BUS=113
+LC7_CPLD_BUS=118
+LC_Ver_Maj_Reg=0x0
+LC_Ver_Min_Reg=0x1
+DCSCM_CPLD_ADDR=0x60
+Ver_Maj_Reg=0x1
+Ver_Min_Reg=0x2
+JTAG_MASTER="/dev/jtag0"
+MBCPLD_LOG="/tmp/mbcpld_update.log"
+
+# $1: Main Board component
+reset_mb_config() {
+    local mb_component=$1
+    local ret
+
+    #
+    if [[ $mb_component == mb*_fancpld ]] ||
+       [[ $mb_component == lc*_cpld ]]; then
+        #i2cset -f -y 0 "$MB_CPLD_ADDR" 0xc 0x0
+        i2cset -f -y "$MB0_CPLD_BUS" "$MB_CPLD_ADDR" 0xc 0x0
+        ret=$((ret | $?))
+        i2cset -f -y "$MB1_CPLD_BUS" "$MB_CPLD_ADDR" 0xc 0x0
+        ret=$((ret | $?))
+    fi
+    
+    #
+    i2cset -f -y 0 "$FPGA_ADDR" 0x9 0x0
+    ret=$((ret | $?))
+    i2cset -f -y -a 0 "$FPGA_RELAY_ADDR" 0x0 0x0
+    ret=$((ret | $?))
+    
+    # Use GPIO to emulate JTAG
+    gpiocli --chip aspeed-gpio --pin-name GPIOI1 \
+            --shadow BMC_TDI unexport 2&> /dev/null
+    ret=$((ret | $?))
+    gpiocli --chip aspeed-gpio --pin-name GPIOI2 \
+            --shadow BMC_TCK unexport 2&> /dev/null
+    ret=$((ret | $?))
+    gpiocli --chip aspeed-gpio --pin-name GPIOI3 \
+            --shadow BMC_TMS unexport 2&> /dev/null
+    ret=$((ret | $?))
+    gpiocli --chip aspeed-gpio --pin-name GPIOI4 \
+            --shadow BMC_TDO unexport 2&> /dev/null
+    ret=$((ret | $?))
+
+    return "$ret"
+}
+
+# $1: Main Board component
+do_mb_config() {
+    local mb_component=$1
+    local ret
+    
+    # Use GPIO to emulate JTAG
+    gpiocli --chip aspeed-gpio --pin-name GPIOI1 \
+            --shadow BMC_TDI unexport 2&> /dev/null
+    gpiocli --chip aspeed-gpio --pin-name GPIOI1 \
+            --shadow BMC_TDI export 2&> /dev/null
+    ret=$((ret | $?))
+    gpiocli --chip aspeed-gpio --pin-name GPIOI2 \
+            --shadow BMC_TCK unexport 2&> /dev/null
+    gpiocli --chip aspeed-gpio --pin-name GPIOI2 \
+            --shadow BMC_TCK export 2&> /dev/null
+    ret=$((ret | $?))
+    gpiocli --chip aspeed-gpio --pin-name GPIOI3 \
+            --shadow BMC_TMS unexport 2&> /dev/null
+    gpiocli --chip aspeed-gpio --pin-name GPIOI3 \
+            --shadow BMC_TMS export 2&> /dev/null
+    ret=$((ret | $?))
+    gpiocli --chip aspeed-gpio --pin-name GPIOI4 \
+            --shadow BMC_TDO unexport 2&> /dev/null
+    gpiocli --chip aspeed-gpio --pin-name GPIOI4 \
+            --shadow BMC_TDO export 2&> /dev/null
+    ret=$((ret | $?))
+    
+    if [ "$mb_component" = "dcscm_cpld" ]; then
+        #
+        i2cset -f -y 0 "$FPGA_ADDR" 0x9 0x54
+        ret=$((ret | $?))
+    elif [ "$mb_component" = "cpu_fpga" ]; then
+        #
+        i2cset -f -y 0 "$FPGA_ADDR" 0x9 0x44
+        ret=$((ret | $?))
+    elif [ "$mb_component" = "mb0_cpld" ]; then
+        #
+        i2cset -f -y 0 "$FPGA_ADDR" 0x9 0x68
+        ret=$((ret | $?))
+    elif [ "$mb_component" = "mb1_cpld" ]; then
+        #
+        i2cset -f -y 0 "$FPGA_ADDR" 0x9 0x63
+        ret=$((ret | $?))
+    elif [ "$mb_component" = "mb0_fancpld" ]; then
+        #
+        i2cset -f -y 0 "$FPGA_ADDR" 0x9 0x60
+        ret=$((ret | $?))
+        #i2cset -f -y -a 0 "$FPGA_RELAY_ADDR" 0x0 0x2
+        #ret=$((ret | $?))
+        i2cset -f -y "$MB0_CPLD_BUS" "$MB_CPLD_ADDR" 0xe 0x1
+        ret=$((ret | $?))
+        i2cset -f -y "$MB0_CPLD_BUS" "$MB_CPLD_ADDR" 0xc 0x8
+        ret=$((ret | $?))
+    elif [ "$mb_component" = "mb1_fancpld" ]; then
+        #
+        i2cset -f -y 0 "$FPGA_ADDR" 0x9 0x62
+        ret=$((ret | $?))
+        #i2cset -f -y -a 0 "$FPGA_RELAY_ADDR" 0x0 0x3
+        #ret=$((ret | $?))
+        i2cset -f -y "$MB1_CPLD_BUS" "$MB_CPLD_ADDR" 0xe 0x1
+        ret=$((ret | $?))
+        i2cset -f -y "$MB1_CPLD_BUS" "$MB_CPLD_ADDR" 0xc 0x8
+        ret=$((ret | $?))
+    elif [ "$mb_component" = "lc0_cpld" ]; then
+        #
+        i2cset -f -y 0 "$FPGA_ADDR" 0x9 0x62
+        ret=$((ret | $?))
+        #i2cset -f -y -a 0 "$FPGA_RELAY_ADDR" 0x0 0x2
+        #ret=$((ret | $?))
+        i2cset -f -y "$MB0_CPLD_BUS" "$MB_CPLD_ADDR" 0x26 0xfe
+        ret=$((ret | $?))
+        #i2cset -f -y -a 0 "$FPGA_RELAY_ADDR" 0x0 0x3
+        #ret=$((ret | $?))
+        #i2cset -f -y 0 "$MB_CPLD_ADDR" 0xe 0x1
+        #ret=$((ret | $?))
+        i2cset -f -y "$MB1_CPLD_BUS" "$MB_CPLD_ADDR" 0xc 0x0
+        ret=$((ret | $?))
+    elif [ "$mb_component" = "lc1_cpld" ]; then
+        #
+        i2cset -f -y 0 "$FPGA_ADDR" 0x9 0x62
+        ret=$((ret | $?))
+        #i2cset -f -y -a 0 "$FPGA_RELAY_ADDR" 0x0 0x2
+        #ret=$((ret | $?))
+        i2cset -f -y "$MB0_CPLD_BUS" "$MB_CPLD_ADDR" 0x26 0xfd
+        ret=$((ret | $?))
+        #i2cset -f -y -a 0 "$FPGA_RELAY_ADDR" 0x0 0x3
+        #ret=$((ret | $?))
+        #i2cset -f -y 0 "$MB_CPLD_ADDR" 0xe 0x1
+        #ret=$((ret | $?))
+        i2cset -f -y "$MB1_CPLD_BUS" "$MB_CPLD_ADDR" 0xc 0x1
+        ret=$((ret | $?))
+    elif [ "$mb_component" = "lc2_cpld" ]; then
+        #
+        i2cset -f -y 0 "$FPGA_ADDR" 0x9 0x62
+        ret=$((ret | $?))
+        #i2cset -f -y -a 0 "$FPGA_RELAY_ADDR" 0x0 0x2
+        #ret=$((ret | $?))
+        i2cset -f -y "$MB0_CPLD_BUS" "$MB_CPLD_ADDR" 0x26 0xfb
+        ret=$((ret | $?))
+        #i2cset -f -y -a 0 "$FPGA_RELAY_ADDR" 0x0 0x3
+        #ret=$((ret | $?))
+        #i2cset -f -y 0 "$MB_CPLD_ADDR" 0xe 0x1
+        #ret=$((ret | $?))
+        i2cset -f -y "$MB1_CPLD_BUS" "$MB_CPLD_ADDR" 0xc 0x2
+        ret=$((ret | $?))
+    elif [ "$mb_component" = "lc3_cpld" ]; then
+        #
+        i2cset -f -y 0 "$FPGA_ADDR" 0x9 0x62
+        ret=$((ret | $?))
+        #i2cset -f -y -a 0 "$FPGA_RELAY_ADDR" 0x0 0x2
+        #ret=$((ret | $?))
+        i2cset -f -y "$MB0_CPLD_BUS" "$MB_CPLD_ADDR" 0x26 0xf7
+        ret=$((ret | $?))
+        #i2cset -f -y -a 0 "$FPGA_RELAY_ADDR" 0x0 0x3
+        #ret=$((ret | $?))
+        #i2cset -f -y 0 "$MB_CPLD_ADDR" 0xe 0x1
+        #ret=$((ret | $?))
+        i2cset -f -y "$MB1_CPLD_BUS" "$MB_CPLD_ADDR" 0xc 0x3
+        ret=$((ret | $?))
+    elif [ "$mb_component" = "lc4_cpld" ]; then
+        #
+        i2cset -f -y 0 "$FPGA_ADDR" 0x9 0x62
+        ret=$((ret | $?))
+        #i2cset -f -y -a 0 "$FPGA_RELAY_ADDR" 0x0 0x2
+        #ret=$((ret | $?))
+        i2cset -f -y "$MB0_CPLD_BUS" "$MB_CPLD_ADDR" 0x26 0xef
+        ret=$((ret | $?))
+        #i2cset -f -y -a 0 "$FPGA_RELAY_ADDR" 0x0 0x3
+        #ret=$((ret | $?))
+        #i2cset -f -y 0 "$MB_CPLD_ADDR" 0xe 0x1
+        #ret=$((ret | $?))
+        i2cset -f -y "$MB1_CPLD_BUS" "$MB_CPLD_ADDR" 0xc 0x4
+        ret=$((ret | $?))
+    elif [ "$mb_component" = "lc5_cpld" ]; then
+        #
+        i2cset -f -y 0 "$FPGA_ADDR" 0x9 0x62
+        ret=$((ret | $?))
+        #i2cset -f -y -a 0 "$FPGA_RELAY_ADDR" 0x0 0x2
+        #ret=$((ret | $?))
+        i2cset -f -y "$MB0_CPLD_BUS" "$MB_CPLD_ADDR" 0x26 0xdf
+        ret=$((ret | $?))
+        #i2cset -f -y -a 0 "$FPGA_RELAY_ADDR" 0x0 0x3
+        #ret=$((ret | $?))
+        #i2cset -f -y 0 "$MB_CPLD_ADDR" 0xe 0x1
+        #ret=$((ret | $?))
+        i2cset -f -y "$MB1_CPLD_BUS" "$MB_CPLD_ADDR" 0xc 0x5
+        ret=$((ret | $?))
+    elif [ "$mb_component" = "lc6_cpld" ]; then
+        #
+        i2cset -f -y 0 "$FPGA_ADDR" 0x9 0x62
+        ret=$((ret | $?))
+        #i2cset -f -y -a 0 "$FPGA_RELAY_ADDR" 0x0 0x2
+        #ret=$((ret | $?))
+        i2cset -f -y "$MB0_CPLD_BUS" "$MB_CPLD_ADDR" 0x26 0xbf
+        ret=$((ret | $?))
+        #i2cset -f -y -a 0 "$FPGA_RELAY_ADDR" 0x0 0x3
+        #ret=$((ret | $?))
+        #i2cset -f -y 0 "$MB_CPLD_ADDR" 0xe 0x1
+        #ret=$((ret | $?))
+        i2cset -f -y "$MB1_CPLD_BUS" "$MB_CPLD_ADDR" 0xc 0x6
+        ret=$((ret | $?))
+    elif [ "$mb_component" = "lc7_cpld" ]; then
+        #
+        i2cset -f -y 0 "$FPGA_ADDR" 0x9 0x62
+        ret=$((ret | $?))
+        #i2cset -f -y -a 0 "$FPGA_RELAY_ADDR" 0x0 0x2
+        #ret=$((ret | $?))
+        i2cset -f -y "$MB0_CPLD_BUS" "$MB_CPLD_ADDR" 0x26 0x7f
+        ret=$((ret | $?))
+        #i2cset -f -y -a 0 "$FPGA_RELAY_ADDR" 0x0 0x3
+        #ret=$((ret | $?))
+        #i2cset -f -y 0 "$MB_CPLD_ADDR" 0xe 0x1
+        #ret=$((ret | $?))
+        i2cset -f -y "$MB1_CPLD_BUS" "$MB_CPLD_ADDR" 0xc 0x7
+        ret=$((ret | $?))
+    else
+        return 1
+    fi
+
+    return "$ret"
+}
+
+# $1: Main Board component
+# $2: Main Board image path
+do_mb_update() {
+    local mb_component=$1
+    local mb_imag=$2
+    local ret_valid
+    local ret_config
+    local ret
+    local do_by_pass
+    local do_force_sram_download
+
+    echo "Update Not Support yet... TBD"
+    return 1
+    
+    #is_valid_image "$mb_imag"
+    #ret_valid=$?
+    #if [ "$ret_valid" -ne 0 ]; then
+    #    echo >&2 "$mb_imag is not a valid $mb_component image or is not exist"
+    #    return "$FW_STATUS_FAILURE"
+    #fi
+    #
+    #do_mb_config "$mb_component"
+    #ret_config=$?
+    #if [ "$ret_config" -ne 0 ]; then
+    #    echo >&2 "Setup $mb_component config fail"
+    #    return "$ret_config"
+    #fi
+    #echo >&2 "Setup $mb_component config success"
+    #
+    #if [ "$mb_component" = "master_mainfpga" ] ||
+    #   [ "$mb_component" = "master_maincpld" ] ||
+    #   [ "$mb_component" = "slave_maincpld" ]; then
+    #    logger -t -p user.crit "${mb_component^^} fw upgrade initiated"
+    #    if [ "$mb_component" = "master_maincpld" ]; then
+    #        do_by_pass="-ddo_bypass_cfm1=1"
+    #        do_force_sram_download="-ddo_force_sram_download=1"
+    #    elif [ "$mb_component" = "slave_maincpld" ]; then
+    #        do_by_pass="-ddo_bypass_cfm=1"
+    #        do_force_sram_download="-ddo_force_sram_download=1"
+    #    fi
+    #
+    #    if [ ! -c $JTAG_MASTER ]; then
+    #        # Use GPIO to emulate JTAG
+    #        jbi -v -aPROGRAM -ddo_real_time_isp=1 "$do_by_pass" -ddo_bypass_ufm=1 -ddo_disable_isp_clamp=1 \
+    #            "$do_force_sram_download" -gc370 -gi369 -go372 -gs371 "$mb_imag" | tee "$MBCPLD_LOG"
+    #        ret=$(cat < "$MBCPLD_LOG" | grep "Exit code = 0")
+    #    else
+    #        # Use JTAG master controller
+    #        jbi -v -w -aPROGRAM -ddo_real_time_isp=1 "$do_by_pass" -ddo_bypass_ufm=1 -ddo_disable_isp_clamp=1 \
+    #            "$do_force_sram_download" "$mb_imag" | tee "$MBCPLD_LOG"
+    #        ret=$(cat < "$MBCPLD_LOG" | grep "Exit code = 0")
+    #    fi
+    #elif [ "$mb_component" = "master_fancpld" ] ||
+    #     [ "$mb_component" = "slave_fancpld" ]; then
+    #    logger -t -p user.crit "${mb_component^^} fw upgrade initiated"
+    #
+    #    if [ ! -c $JTAG_MASTER ]; then
+    #        # Use GPIO to emulate JTAG
+    #        ispvm dll /usr/lib/libcpldupdate_dll_gpio.so "$mb_imag" \
+    #            --tms BMC_TMS --tdo BMC_TDO --tdi BMC_TDI --tck BMC_TCK | tee "$MBCPLD_LOG"
+    #        ret=$(cat < "$MBCPLD_LOG" | grep "PASS")
+    #    else
+    #        # Use JTAG master controller
+    #        cpldprog -p "$mb_imag" | tee "$MBCPLD_LOG"
+    #        ret=$(cat < "$MBCPLD_LOG" | grep "PASS")
+    #    fi
+    #else
+    #    return 1
+    #fi
+    #
+    #if [ "$ret" = "" ]; then
+    #    ret=$FW_STATUS_FAILURE
+    #else
+    #    ret=$FW_STATUS_SUCCESS
+    #rm -f "$MBCPLD_LOG"
+    #fi
+    #
+    #if [ "$ret" -eq 0 ]; then
+    #    logger -t -p user.crit "${mb_component^^} fw upgrade completed."
+    #else
+    #    logger -t -p user.crit "${mb_component^^} fw upgrade fail."
+    #fi
+    #
+    #reset_mb_config "$mb_component"
+    #ret_config=$?
+    #if [ "$ret_config" -ne 0 ]; then
+    #    echo >&2 "Reset $mb_component config fail"
+    #fi
+    #echo >&2 "Reset $mb_component config success"
+    #
+    #return "$ret"
+}
+
+# $1: MB component
+get_mb_version() {
+    local mb_component=$1
+    local ret
+    local ver
+
+    if [ "$mb_component" = "cpu_fpga" ]; then
+        #
+        ver_maj=$(i2cget -f -y 0 "$FPGA_ADDR" "$Ver_Maj_Reg" 2> /dev/null)
+        ver_min=$(i2cget -f -y 0 "$FPGA_ADDR" "$Ver_Min_Reg" 2> /dev/null)
+        ver=$(echo "$ver_maj $ver_min")
+        ret=$?
+    elif [ "$mb_component" = "mb0_cpld" ]; then
+        #
+        #i2cset -f -y -a 0 "$FPGA_RELAY_ADDR" 0x0 0x2
+        ver_maj=$(i2cget -f -y "$MB0_CPLD_BUS" "$MB_CPLD_ADDR" "$Ver_Maj_Reg" 2> /dev/null)
+        ver_min=$(i2cget -f -y "$MB0_CPLD_BUS" "$MB_CPLD_ADDR" "$Ver_Min_Reg" 2> /dev/null)
+        ver=$(echo "$ver_maj $ver_min")
+        ret=$?
+    elif [ "$mb_component" = "mb1_cpld" ]; then
+        #
+        ver_maj=$(i2cget -f -y "$MB1_CPLD_BUS" "$MB_CPLD_ADDR" "$Ver_Maj_Reg" 2> /dev/null)
+        ver_min=$(i2cget -f -y "$MB1_CPLD_BUS" "$MB_CPLD_ADDR" "$Ver_Min_Reg" 2> /dev/null)
+        ver=$(echo "$ver_maj $ver_min")
+        ret=$?
+    elif [ "$mb_component" = "mb0_fancpld" ]; then
+        #
+        ver_maj=$(i2cget -f -y "$FAN0_CPLD_BUS" "$FAN_CPLD_ADDR" "$Ver_Maj_Reg" 2> /dev/null)
+        ver_min=$(i2cget -f -y "$FAN0_CPLD_BUS" "$FAN_CPLD_ADDR" "$Ver_Min_Reg" 2> /dev/null)
+        ver=$(echo "$ver_maj $ver_min")
+        ret=$?
+    elif [ "$mb_component" = "mb1_fancpld" ]; then
+        #
+        ver_maj=$(i2cget -f -y "$FAN1_CPLD_BUS" "$FAN_CPLD_ADDR" "$Ver_Maj_Reg" 2> /dev/null)
+        ver_min=$(i2cget -f -y "$FAN1_CPLD_BUS" "$FAN_CPLD_ADDR" "$Ver_Min_Reg" 2> /dev/null)
+        ver=$(echo "$ver_maj $ver_min")
+        ret=$?
+    elif [ "$mb_component" = "lc0_cpld" ]; then
+        #
+        ver_maj=$(i2cget -f -y "$LC0_CPLD_BUS" "$LC_CPLD_ADDR" "$LC_Ver_Maj_Reg" 2> /dev/null)
+        ver_min=$(i2cget -f -y "$LC0_CPLD_BUS" "$LC_CPLD_ADDR" "$LC_Ver_Min_Reg" 2> /dev/null)
+        ver=$(echo "$ver_maj $ver_min")
+        ret=$?
+    elif [ "$mb_component" = "lc1_cpld" ]; then
+        #
+        ver_maj=$(i2cget -f -y "$LC1_CPLD_BUS" "$LC_CPLD_ADDR" "$LC_Ver_Maj_Reg" 2> /dev/null)
+        ver_min=$(i2cget -f -y "$LC1_CPLD_BUS" "$LC_CPLD_ADDR" "$LC_Ver_Min_Reg" 2> /dev/null)
+        ver=$(echo "$ver_maj $ver_min")
+        ret=$?
+    elif [ "$mb_component" = "lc2_cpld" ]; then
+        #
+        ver_maj=$(i2cget -f -y "$LC2_CPLD_BUS" "$LC_CPLD_ADDR" "$LC_Ver_Maj_Reg" 2> /dev/null)
+        ver_min=$(i2cget -f -y "$LC2_CPLD_BUS" "$LC_CPLD_ADDR" "$LC_Ver_Min_Reg" 2> /dev/null)
+        ver=$(echo "$ver_maj $ver_min")
+        ret=$?
+    elif [ "$mb_component" = "lc3_cpld" ]; then
+        #
+        ver_maj=$(i2cget -f -y "$LC3_CPLD_BUS" "$LC_CPLD_ADDR" "$LC_Ver_Maj_Reg" 2> /dev/null)
+        ver_min=$(i2cget -f -y "$LC3_CPLD_BUS" "$LC_CPLD_ADDR" "$LC_Ver_Min_Reg" 2> /dev/null)
+        ver=$(echo "$ver_maj $ver_min")
+        ret=$?
+    elif [ "$mb_component" = "lc4_cpld" ]; then
+        #
+        ver_maj=$(i2cget -f -y "$LC4_CPLD_BUS" "$LC_CPLD_ADDR" "$LC_Ver_Maj_Reg" 2> /dev/null)
+        ver_min=$(i2cget -f -y "$LC4_CPLD_BUS" "$LC_CPLD_ADDR" "$LC_Ver_Min_Reg" 2> /dev/null)
+        ver=$(echo "$ver_maj $ver_min")
+        ret=$?
+    elif [ "$mb_component" = "lc5_cpld" ]; then
+        #
+        ver_maj=$(i2cget -f -y "$LC5_CPLD_BUS" "$LC_CPLD_ADDR" "$LC_Ver_Maj_Reg" 2> /dev/null)
+        ver_min=$(i2cget -f -y "$LC5_CPLD_BUS" "$LC_CPLD_ADDR" "$LC_Ver_Min_Reg" 2> /dev/null)
+        ver=$(echo "$ver_maj $ver_min")
+        ret=$?
+    elif [ "$mb_component" = "lc6_cpld" ]; then
+        #
+        ver_maj=$(i2cget -f -y "$LC6_CPLD_BUS" "$LC_CPLD_ADDR" "$LC_Ver_Maj_Reg" 2> /dev/null)
+        ver_min=$(i2cget -f -y "$LC6_CPLD_BUS" "$LC_CPLD_ADDR" "$LC_Ver_Min_Reg" 2> /dev/null)
+        ver=$(echo "$ver_maj $ver_min")
+        ret=$?
+    elif [ "$mb_component" = "lc7_cpld" ]; then
+        #
+        ver_maj=$(i2cget -f -y "$LC7_CPLD_BUS" "$LC_CPLD_ADDR" "$LC_Ver_Maj_Reg" 2> /dev/null)
+        ver_min=$(i2cget -f -y "$LC7_CPLD_BUS" "$LC_CPLD_ADDR" "$LC_Ver_Min_Reg" 2> /dev/null)
+        ver=$(echo "$ver_maj $ver_min")
+        ret=$?
+    else
+        return 1
+    fi
+
+    echo "$ver"
+    return "$ret"
+}
+
+# $1: mb component
+do_mb_version() {
+    local component=$1
+    local component_list
+    local ver
+    local ver_list
+    local ret
+    local arry_cnt=0
+
+    if [ "$component" = "all" ] || [ "$component" = "" ]; then
+        component_list=$(get_all_component_list mb)
+        for compo in $component_list
+        do
+            # shellcheck disable=SC2001
+            compo=$(echo "$compo" | sed s/[[:space:]]//g)
+            ver=$(get_mb_version "$compo"  | tr "\n" " ")
+            ver_list+=("$ver")
+        done
+        ret=$FW_STATUS_SUCCESS
+    else
+        component_list="$component"
+        ver=$(get_mb_version "$component_list")
+        ret=$?
+        ver_list+=("$ver")
+        if [ "$ret" -eq 1 ]; then
+            return "$ret"
+        fi
+        ret=$FW_STATUS_SUCCESS
+    fi
+
+    for comp in $component_list
+    do
+        # shellcheck disable=SC2001
+        comp=$(echo "$comp" | sed s/[[:space:]]//g)
+        echo -n >&2 "${comp^^} "
+        echo >&2 "Version: ${ver_list[$arry_cnt]}"
+        ((arry_cnt++))
+    done
+
+    return "$ret"
+}
+
+

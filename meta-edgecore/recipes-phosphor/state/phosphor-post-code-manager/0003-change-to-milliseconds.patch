@@ -1,0 +1,44 @@
+From afe07d9561b38b54beaf15b5d70b59d6b626da2b Mon Sep 17 00:00:00 2001
+From: simon_fan <simon_fan@accton.com>
+Date: Fri, 24 Oct 2025 06:53:15 +0000
+Subject: [PATCH] change to milliseconds
+
+---
+ src/post_code.cpp | 8 ++++----
+ 1 file changed, 4 insertions(+), 4 deletions(-)
+
+diff --git a/src/post_code.cpp b/src/post_code.cpp
+index dd32480..66d7173 100644
+--- a/src/post_code.cpp
++++ b/src/post_code.cpp
+@@ -76,15 +76,15 @@ void PostCode::savePostCodes(postcode_t code)
+     uint64_t new_code=std::get<0>(code);
+     // steady_clock is a monotonic clock that is guaranteed to never be adjusted
+     auto postCodeTimeSteady = std::chrono::steady_clock::now();
+-    uint64_t tsUS = std::chrono::duration_cast<std::chrono::microseconds>(
++    uint64_t tsUS = std::chrono::duration_cast<std::chrono::milliseconds>(
+                         std::chrono::system_clock::now().time_since_epoch())
+                         .count();
+ 
+-    if( (new_code == old_code) && ((tsUS - last_update) < 500000) ){
++    if( (new_code == old_code) && ((tsUS - last_update) < 500) ){
+         return;
+     }
+ 
+-    if( (new_code >= 1) && (new_code <= 2) && (lineNum != 0) ){
++    if( (new_code >= 1) && (new_code <= 2) && (old_code > 2) && (lineNum != 0) ){
+         postCodes.clear();
+         lineNum = 0;
+     }
+@@ -99,7 +99,7 @@ void PostCode::savePostCodes(postcode_t code)
+     {
+         // calculating tsUS so it is monotonic within the same boot
+         tsUS = firstPostCodeUsSinceEpoch +
+-               std::chrono::duration_cast<std::chrono::microseconds>(
++               std::chrono::duration_cast<std::chrono::milliseconds>(
+                    postCodeTimeSteady - firstPostCodeTimeSteady)
+                    .count();
+     }
+-- 
+2.34.1
+

@@ -1,0 +1,131 @@
+diff --git a/inc/post_code.hpp b/inc/post_code.hpp
+index 3ae58d8..6cbeb57 100644
+--- a/inc/post_code.hpp
++++ b/inc/post_code.hpp
+@@ -82,38 +82,6 @@ struct PostCode : sdbusplus::server::object_t<post_code, delete_all>
+                     this->savePostCodes(
+                         std::get<postcode_t>(valPropMap->second));
+                 }
+-            }),
+-        propertiesChangedSignalCurrentHostState(
+-            bus,
+-            sdbusplus::bus::match::rules::propertiesChanged(
+-                HostStatePathPrefix + std::to_string(node),
+-                "xyz.openbmc_project.State.Host"),
+-            [this](sdbusplus::message_t& msg) {
+-                std::string intfName;
+-                std::map<std::string, std::variant<std::string>> msgData;
+-                msg.read(intfName, msgData);
+-                // Check if it was the Value property that changed.
+-                auto valPropMap = msgData.find("CurrentHostState");
+-                if (valPropMap != msgData.end())
+-                {
+-                    StateServer::Host::HostState currentHostState =
+-                        StateServer::Host::convertHostStateFromString(
+-                            std::get<std::string>(valPropMap->second));
+-                    if (currentHostState == StateServer::Host::HostState::Off)
+-                    {
+-                        if (this->postCodes.empty())
+-                        {
+-                            std::cerr << "HostState changed to OFF. Empty "
+-                                         "postcode log, keep boot cycle at "
+-                                      << this->currentBootCycleIndex
+-                                      << std::endl;
+-                        }
+-                        else
+-                        {
+-                            this->postCodes.clear();
+-                        }
+-                    }
+-                }
+             })
+     {
+         phosphor::logging::log<phosphor::logging::level::INFO>(
+@@ -125,6 +93,8 @@ struct PostCode : sdbusplus::server::object_t<post_code, delete_all>
+         deserialize(postCodeListPath / CurrentBootCycleCountName, count);
+         currentBootCycleCount(count);
+         maxBootCycleNum(MAX_BOOT_CYCLE_COUNT);
++        old_code = 0xffffffffffffffff;
++        last_update = 0;
+     }
+     ~PostCode() {}
+ 
+@@ -141,11 +111,14 @@ struct PostCode : sdbusplus::server::object_t<post_code, delete_all>
+     int node;
+     std::chrono::time_point<std::chrono::steady_clock> firstPostCodeTimeSteady;
+     uint64_t firstPostCodeUsSinceEpoch;
++    uint64_t old_code;
++    uint64_t last_update;
++    int lineNum;
+     std::map<uint64_t, postcode_t> postCodes;
+     fs::path postCodeListPath;
+     uint16_t currentBootCycleIndex = 0;
+     sdbusplus::bus::match_t propertiesChangedSignalRaw;
+-    sdbusplus::bus::match_t propertiesChangedSignalCurrentHostState;
++
+ 
+     void savePostCodes(postcode_t code);
+     fs::path serialize(const fs::path& path);
+diff --git a/src/post_code.cpp b/src/post_code.cpp
+index 8ab2e32..e210863 100644
+--- a/src/post_code.cpp
++++ b/src/post_code.cpp
+@@ -31,6 +31,7 @@ void PostCode::deleteAll()
+               << postCodeListPath << std::endl;
+     fs::create_directories(postCodeListPath);
+     postCodes.clear();
++    lineNum = 0;
+     currentBootCycleIndex = 0;
+     currentBootCycleCount(0);
+ }
+@@ -72,12 +73,22 @@ std::map<uint64_t, postcode_t>
+
+ void PostCode::savePostCodes(postcode_t code)
+ {
++    uint64_t new_code=std::get<0>(code);
+     // steady_clock is a monotonic clock that is guaranteed to never be adjusted
+     auto postCodeTimeSteady = std::chrono::steady_clock::now();
+     uint64_t tsUS = std::chrono::duration_cast<std::chrono::microseconds>(
+                         std::chrono::system_clock::now().time_since_epoch())
+                         .count();
+
++    if( (new_code == old_code) && ((tsUS - last_update) < 500000) ){
++        return;
++    }
++
++    if( (new_code >= 1) && (new_code <= 2) && (lineNum != 0) ){
++        postCodes.clear();
++        lineNum = 0;
++    }
++
+     if (postCodes.empty())
+     {
+         firstPostCodeTimeSteady = postCodeTimeSteady;
+@@ -123,6 +134,8 @@ void PostCode::savePostCodes(postcode_t code)
+             timeOffsetStr.str().c_str(), hexCode.str().c_str()));
+ #endif
+
++    old_code = new_code;
++    last_update = tsUS;
+     return;
+ }
+
+@@ -130,6 +143,9 @@ fs::path PostCode::serialize(const fs::path& path)
+ {
+     try
+     {
++        if( lineNum >= 100 ){
++            return "";
++        }
+         std::ofstream osIdx(path / CurrentBootCycleIndexName, std::ios::binary);
+         cereal::BinaryOutputArchive idxArchive(osIdx);
+         idxArchive(currentBootCycleIndex);
+@@ -142,6 +158,7 @@ fs::path PostCode::serialize(const fs::path& path)
+         std::ofstream osPostCodes(path / std::to_string(currentBootCycleIndex));
+         cereal::BinaryOutputArchive oarchivePostCodes(osPostCodes);
+         oarchivePostCodes(postCodes);
++        lineNum++;
+     }
+     catch (const cereal::Exception& e)
+     {
+

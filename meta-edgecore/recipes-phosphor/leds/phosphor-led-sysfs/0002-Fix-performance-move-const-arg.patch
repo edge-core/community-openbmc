@@ -1,0 +1,25 @@
+From 01efd02056da7b6c4305c72e8e8814f38fbf6cb2 Mon Sep 17 00:00:00 2001
+From: simon_fan <simon_fan@accton.com>
+Date: Sun, 28 Sep 2025 10:33:12 +0800
+Subject: [PATCH] Fix performance move const arg
+
+---
+ sysfs.cpp | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/sysfs.cpp b/sysfs.cpp
+index 985a991..60aeead 100644
+--- a/sysfs.cpp
++++ b/sysfs.cpp
+@@ -48,7 +48,7 @@ std::string get_sysfs_attr(const fs::path& path)
+ template <>
+ unsigned long get_sysfs_attr(const fs::path& path)
+ {
+-    std::string content = get_sysfs_attr<std::string>(std::move(path));
++    std::string content = get_sysfs_attr<std::string>(path);
+     return std::strtoul(content.c_str(), nullptr, 0);
+ }
+ 
+-- 
+2.34.1
+

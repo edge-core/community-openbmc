@@ -1,0 +1,74 @@
+From 4952b1d0d72f9cb1487aadc99d085b53c81c2a73 Mon Sep 17 00:00:00 2001
+From: gary_liu <gary_liu@accton.com>
+Date: Tue, 6 Jun 2023 14:36:03 +0800
+Subject: [PATCH] add-oem-ec-functions
+
+Signed-off-by: gary_liu <gary_liu@accton.com>
+---
+ include/ipmid/api-types.hpp | 16 ++++++++++++++++
+ include/ipmid/api.h         |  1 +
+ meson.build                 |  2 +-
+ 3 files changed, 18 insertions(+), 1 deletion(-)
+
+diff --git a/include/ipmid/api-types.hpp b/include/ipmid/api-types.hpp
+index 518db03c..a901e988 100644
+--- a/include/ipmid/api-types.hpp
++++ b/include/ipmid/api-types.hpp
+@@ -326,6 +326,22 @@ constexpr Cmd cmdSetDcmiConfigParameters = 0x12;
+ constexpr Cmd cmdGetDcmiConfigParameters = 0x13;
+ } // namespace dcmi
+ 
++//namespace oem_ec
++//{
++//constexpr Cmd cmdOemEcGetThermal = 0x12;
++//constexpr Cmd cmdOemEcGetFanInfo = 0x14;
++//constexpr Cmd cmdOemEcSetFanPwm = 0x15;
++//constexpr Cmd cmdOemEcGetPsuInfo = 0x16;
++//constexpr Cmd cmdOemEcGetLed = 0x1A;
++//constexpr Cmd cmdOemEcSetLed = 0x1B;
++//constexpr Cmd cmdOemEcGetCpld3 = 0x20;
++//constexpr Cmd cmdOemEcSetCpld3 = 0x21;
++//constexpr Cmd cmdOemEcSetFactoryTest = 0x91;
++//constexpr Cmd cmdOemEcGetI2cTestResult = 0x92;
++//constexpr Cmd cmdOemEcGetI2cTestLog = 0x93;
++//constexpr Cmd cmdOemEcGetScanLog = 0x95;
++//} // namespace oem_ec
++
+ // These are the command network functions, the response
+ // network functions are the function + 1. So to determine
+ // the proper network function which issued the command
+diff --git a/include/ipmid/api.h b/include/ipmid/api.h
+index 188db4a9..94b47822 100644
+--- a/include/ipmid/api.h
++++ b/include/ipmid/api.h
+@@ -97,6 +97,7 @@ enum ipmi_net_fns
+     NETFUN_OEM_GROUP = 0x2e,
+     NETFUN_NONE = 0x30,
+     NETFUN_OEM = 0x32,
++    NETFUN_OEM_EC = 0x34,
+     NETFUN_IBM_OEM = 0x3A
+ };
+ 
+diff --git a/meson.build b/meson.build
+index 4889b97f..e12bba67 100644
+--- a/meson.build
++++ b/meson.build
+@@ -4,7 +4,6 @@ project(
+   version: '0.1',
+   meson_version: '>=0.57.0',
+   default_options: [
+-    'werror=true',
+     'warning_level=3',
+     'cpp_std=c++20',
+   ])
+@@ -224,6 +223,7 @@ libipmi20_src = [
+   'read_fru_data.cpp',
+   'sensordatahandler.cpp',
+   'user_channel/channelcommands.cpp',
++  'oem_ec_handler.cpp',
+   generated_src,
+   transportoem_src,
+   conf_h,
+-- 
+2.17.1
+

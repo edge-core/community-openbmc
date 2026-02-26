@@ -1,0 +1,306 @@
+## Reserved from Edgecore
+/xyz/openbmc_project/inventory/system:
+    eventReadingType: 111
+    offset: 2
+    sensorID: 144
+    sensorType: 18
+/xyz/openbmc_project/inventory/system/chassis/motherboard:
+    eventReadingType: 3
+    offset: 0
+    sensorID: 140
+    sensorType: 199
+/xyz/openbmc_project/inventory/system/chassis/motherboard/cpu0:
+    eventReadingType: 111
+    offset: 8
+    sensorID: 8
+    sensorType: 7
+/xyz/openbmc_project/inventory/system/chassis/motherboard/health4:
+    eventReadingType: 111
+    offset: 196
+    sensorID: 16
+    sensorType: 40
+/xyz/openbmc_project/inventory/system/chassis/motherboard/fru:
+    eventReadingType: 111
+    offset: 197
+    sensorID: 17
+    sensorType: 40
+/xyz/openbmc_project/inventory/system/chassis/motherboard/power_unit:
+    eventReadingType: 111
+    offset: 0
+    sensorID: 1
+    sensorType: 9
+/xyz/openbmc_project/watchdog/host0:
+    eventReadingType: 111
+    offset: 0
+    sensorID: 3
+    sensorType: 35
+
+## MB LM75 SEL
+/xyz/openbmc_project/sensors/temperature/LM75_0x4A:
+    eventReadingType: 1
+    sensorID: 20
+    sensorType: 0x01
+    offset: 0x0
+/xyz/openbmc_project/sensors/temperature/LM75_0x4B:
+    eventReadingType: 1
+    sensorID: 21
+    sensorType: 0x01
+    offset: 0x0
+/xyz/openbmc_project/sensors/temperature/LM75_0x4D:
+    eventReadingType: 1
+    sensorID: 22
+    sensorType: 0x01
+    offset: 0x0
+/xyz/openbmc_project/sensors/temperature/LM75_0x4E:
+    eventReadingType: 1
+    sensorID: 23
+    sensorType: 0x01
+    offset: 0x0
+/xyz/openbmc_project/sensors/temperature/SLED1_0x4C_PHY:
+    eventReadingType: 1
+    sensorID: 50
+    sensorType: 0x01
+    offset: 0x0
+/xyz/openbmc_project/sensors/temperature/SLED2_0x4C_PHY:
+    eventReadingType: 1
+    sensorID: 51
+    sensorType: 0x01
+    offset: 0x0
+
+## CPU Sensor SEL
+
+## Power Control Sensor SEL
+/xyz/openbmc_project/sensors/voltage/P_Mon_Ch1:
+    eventReadingType: 1
+    sensorID: 160
+    sensorType: 0x02
+    offset: 0x0
+/xyz/openbmc_project/sensors/voltage/P_Mon_Ch2:
+    eventReadingType: 1
+    sensorID: 161
+    sensorType: 0x02
+    offset: 0x0
+/xyz/openbmc_project/sensors/voltage/P_Mon_Ch3:
+    eventReadingType: 1
+    sensorID: 162
+    sensorType: 0x02
+    offset: 0x0
+/xyz/openbmc_project/sensors/voltage/P_Mon_Ch4:
+    eventReadingType: 1
+    sensorID: 163
+    sensorType: 0x02
+    offset: 0x0
+/xyz/openbmc_project/sensors/voltage/P_Mon_Ch5:
+    eventReadingType: 1
+    sensorID: 164
+    sensorType: 0x02
+    offset: 0x0
+/xyz/openbmc_project/sensors/voltage/P_Mon_Ch6:
+    eventReadingType: 1
+    sensorID: 165
+    sensorType: 0x02
+    offset: 0x0
+/xyz/openbmc_project/sensors/temperature/P_Mon_Temp:
+    eventReadingType: 1
+    sensorID: 166
+    sensorType: 0x01
+    offset: 0x0
+
+## PSU Sensor SEL
+/xyz/openbmc_project/sensors/temperature/PSU1_Present:
+    eventReadingType: 111
+    offset: 0
+    sensorID: 196
+    sensorType: 8
+/xyz/openbmc_project/sensors/temperature/PSU2_Present:
+    eventReadingType: 111
+    offset: 0
+    sensorID: 197
+    sensorType: 8
+/xyz/openbmc_project/sensors/temperature/PSU1_STATUS:
+    eventReadingType: 111
+    offset: 0
+    sensorID: 198
+    sensorType: 8
+/xyz/openbmc_project/sensors/temperature/PSU2_STATUS:
+    eventReadingType: 111
+    offset: 0
+    sensorID: 199
+    sensorType: 8
+/xyz/openbmc_project/sensors/voltage/PSU1_VIN:
+    eventReadingType: 1
+    sensorID: 200
+    sensorType: 0x02
+    offset: 0x0
+/xyz/openbmc_project/sensors/voltage/PSU1_VOUT:
+    eventReadingType: 1
+    sensorID: 201
+    sensorType: 0x02
+    offset: 0x0
+/xyz/openbmc_project/sensors/current/PSU1_IIN:
+    eventReadingType: 1
+    sensorID: 202
+    sensorType: 0x03
+    offset: 0x0
+/xyz/openbmc_project/sensors/current/PSU1_IOUT:
+    eventReadingType: 1
+    sensorID: 203
+    sensorType: 0x03
+    offset: 0x0
+/xyz/openbmc_project/sensors/power/PSU1_PIN:
+    eventReadingType: 1
+    sensorID: 204
+    sensorType: 0x09
+    offset: 0x0
+/xyz/openbmc_project/sensors/power/PSU1_POUT:
+    eventReadingType: 1
+    sensorID: 205
+    sensorType: 0x09
+    offset: 0x0
+/xyz/openbmc_project/sensors/temperature/PSU1_TEMP1:
+    eventReadingType: 1
+    sensorID: 206
+    sensorType: 0x01
+    offset: 0x0
+/xyz/openbmc_project/sensors/temperature/PSU1_TEMP2:
+    eventReadingType: 1
+    sensorID: 207
+    sensorType: 0x01
+    offset: 0x0
+/xyz/openbmc_project/sensors/temperature/PSU1_TEMP3:
+    eventReadingType: 1
+    sensorID: 208
+    sensorType: 0x01
+    offset: 0x0
+/xyz/openbmc_project/sensors/fan_tach/PSU1_FAN:
+    eventReadingType: 1
+    offset: 0
+    sensorID: 209
+    sensorType: 4
+/xyz/openbmc_project/sensors/voltage/PSU2_VIN:
+    eventReadingType: 1
+    sensorID: 210
+    sensorType: 0x02
+    offset: 0x0
+/xyz/openbmc_project/sensors/voltage/PSU2_VOUT:
+    eventReadingType: 1
+    sensorID: 211
+    sensorType: 0x02
+    offset: 0x0
+/xyz/openbmc_project/sensors/current/PSU2_IIN:
+    eventReadingType: 1
+    sensorID: 212
+    sensorType: 0x03
+    offset: 0x0
+/xyz/openbmc_project/sensors/current/PSU2_IOUT:
+    eventReadingType: 1
+    sensorID: 213
+    sensorType: 0x03
+    offset: 0x0
+/xyz/openbmc_project/sensors/power/PSU2_PIN:
+    eventReadingType: 1
+    sensorID: 214
+    sensorType: 0x09
+    offset: 0x0
+/xyz/openbmc_project/sensors/power/PSU2_POUT:
+    eventReadingType: 1
+    sensorID: 215
+    sensorType: 0x09
+    offset: 0x0
+/xyz/openbmc_project/sensors/temperature/PSU2_TEMP1:
+    eventReadingType: 1
+    sensorID: 216
+    sensorType: 0x01
+    offset: 0x0
+/xyz/openbmc_project/sensors/temperature/PSU2_TEMP2:
+    eventReadingType: 1
+    sensorID: 217
+    sensorType: 0x01
+    offset: 0x0
+/xyz/openbmc_project/sensors/temperature/PSU2_TEMP3:
+    eventReadingType: 1
+    sensorID: 218
+    sensorType: 0x01
+    offset: 0x0
+/xyz/openbmc_project/sensors/fan_tach/PSU2_FAN:
+    eventReadingType: 1
+    offset: 0
+    sensorID: 219
+    sensorType: 4
+
+## FAN Sensor SEL
+/xyz/openbmc_project/sensors/temperature/FAN1_Present:
+    eventReadingType: 111
+    offset: 0
+    sensorID: 221
+    sensorType: 0x25
+/xyz/openbmc_project/sensors/temperature/FAN2_Present:
+    eventReadingType: 111
+    offset: 0
+    sensorID: 222
+    sensorType: 0x25
+/xyz/openbmc_project/sensors/temperature/FAN3_Present:
+    eventReadingType: 111
+    offset: 0
+    sensorID: 223
+    sensorType: 0x25
+/xyz/openbmc_project/sensors/temperature/FAN4_Present:
+    eventReadingType: 111
+    offset: 0
+    sensorID: 224
+    sensorType: 0x25
+/xyz/openbmc_project/sensors/temperature/FAN5_Present:
+    eventReadingType: 111
+    offset: 0
+    sensorID: 225
+    sensorType: 0x25
+/xyz/openbmc_project/sensors/fan_tach/FAN1_FRONT:
+    eventReadingType: 1
+    offset: 0
+    sensorID: 226
+    sensorType: 4
+/xyz/openbmc_project/sensors/fan_tach/FAN2_FRONT:
+    eventReadingType: 1
+    offset: 0
+    sensorID: 227
+    sensorType: 4
+/xyz/openbmc_project/sensors/fan_tach/FAN3_FRONT:
+    eventReadingType: 1
+    offset: 0
+    sensorID: 228
+    sensorType: 4
+/xyz/openbmc_project/sensors/fan_tach/FAN4_FRONT:
+    eventReadingType: 1
+    offset: 0
+    sensorID: 229
+    sensorType: 4
+/xyz/openbmc_project/sensors/fan_tach/FAN5_FRONT:
+    eventReadingType: 1
+    offset: 0
+    sensorID: 230
+    sensorType: 4
+/xyz/openbmc_project/sensors/fan_tach/FAN1_REAR:
+    eventReadingType: 1
+    offset: 0
+    sensorID: 231
+    sensorType: 4
+/xyz/openbmc_project/sensors/fan_tach/FAN2_REAR:
+    eventReadingType: 1
+    offset: 0
+    sensorID: 232
+    sensorType: 4
+/xyz/openbmc_project/sensors/fan_tach/FAN3_REAR:
+    eventReadingType: 1
+    offset: 0
+    sensorID: 233
+    sensorType: 4
+/xyz/openbmc_project/sensors/fan_tach/FAN4_REAR:
+    eventReadingType: 1
+    offset: 0
+    sensorID: 234
+    sensorType: 4
+/xyz/openbmc_project/sensors/fan_tach/FAN5_REAR:
+    eventReadingType: 1
+    offset: 0
+    sensorID: 235
+    sensorType: 4

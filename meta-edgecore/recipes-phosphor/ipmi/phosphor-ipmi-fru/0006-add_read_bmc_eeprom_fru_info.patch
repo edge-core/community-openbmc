@@ -1,0 +1,16 @@
+diff --git a/writefrudata.cpp b/writefrudata.cpp
+index a14fa2b..4ae67e9 100644
+--- a/writefrudata.cpp
++++ b/writefrudata.cpp
+@@ -993,6 +993,11 @@ int validateFRUArea(const uint8_t fruid, const char* fruFilename,
+             dataLen = nulen;
+         }
+     }
++    if(fruid == BMC_FRU_ID)
++    {
++        nulen = updateValue_to_FruData(fruData, dataLen, UPDATE_NOTHING_ONLY_DECODE, NULL);
++        dataLen = nulen;
++    }
+ 
+     rc = ipmiValidateCommonHeader(fruData, dataLen);
+     if (rc < 0)

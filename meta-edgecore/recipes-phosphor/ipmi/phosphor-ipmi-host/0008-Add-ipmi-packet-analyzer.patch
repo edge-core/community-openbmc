@@ -1,0 +1,55 @@
+From 7f6ba9c2f32825581ac68d3d31e677444d6b7741 Mon Sep 17 00:00:00 2001
+From: simon_fan <simon_fan@accton.com>
+Date: Wed, 12 Feb 2025 11:08:03 +0800
+Subject: [PATCH] Add ipmi packet analyzer
+
+---
+ ipmid-new.cpp | 4 ++++
+ meson.build   | 1 +
+ 2 files changed, 5 insertions(+)
+
+diff --git a/ipmid-new.cpp b/ipmid-new.cpp
+index f3d12c6b..fe74d867 100644
+--- a/ipmid-new.cpp
++++ b/ipmid-new.cpp
+@@ -16,6 +16,7 @@
+ #include "config.h"
+ 
+ #include "settings.hpp"
++#include "record_ipmi_msg.hpp"
+ 
+ #include <dlfcn.h>
+ 
+@@ -128,6 +129,7 @@ using FilterTuple = std::tuple<int,            /* prio */
+ 
+ /* list to hold all registered ipmi command filters */
+ static std::forward_list<FilterTuple> filterList;
++record_ipmi_msg  ipmiRecord;
+ 
+ namespace impl
+ {
+@@ -564,7 +566,9 @@ auto executionEntry(boost::asio::yield_context yield, sdbusplus::message_t& m,
+                                                privilege, rqSA, hostIdx, yield);
+     auto request = std::make_shared<ipmi::message::Request>(
+         ctx, std::forward<ipmi::SecureBuffer>(data));
++    int log_ret = ipmiRecord.show_ipmi_req_msg(request, sender, channel, netFn, cmd, userId, privilege);
+     message::Response::ptr response = executeIpmiCommand(request);
++    if( !log_ret ) ipmiRecord.show_ipmi_resp_msg(response);
+ 
+     return dbusResponse(response->cc, response->payload.raw);
+ }
+diff --git a/meson.build b/meson.build
+index 82ae2faa..2f015071 100644
+--- a/meson.build
++++ b/meson.build
+@@ -249,6 +249,7 @@ libipmi20_dep = declare_dependency(
+ executable(
+   'ipmid',
+   'ipmid-new.cpp',
++  'record_ipmi_msg.cpp',
+   'host-cmd-manager.cpp',
+   'settings.cpp',
+   implicit_include_directories: false,
+-- 
+2.34.1
+

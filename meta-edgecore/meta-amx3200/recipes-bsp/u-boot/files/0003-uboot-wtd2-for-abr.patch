@@ -1,0 +1,117 @@
+From 00eaf089f14b9ffeadccc56dada1678d3fba9e8d Mon Sep 17 00:00:00 2001
+From: simon_fan <simon_fan@accton.com>
+Date: Wed, 19 Jun 2024 12:01:24 +0800
+Subject: [PATCH] uboot wtd2 for abr
+
+---
+ arch/arm/mach-aspeed/ast2600/Kconfig        | 6 ++++++
+ arch/arm/mach-aspeed/ast2600/Makefile       | 1 +
+ arch/arm/mach-aspeed/ast2600/board_common.c | 12 ++++++++++++
+ include/configs/evb_ast2600_spl.h           | 4 +++-
+ common/autoboot.c                           | 12 ++++++++++++
+ 5 files changed, 34 insertions(+), 1 deletion(-)
+
+diff --git a/arch/arm/mach-aspeed/ast2600/Kconfig b/arch/arm/mach-aspeed/ast2600/Kconfig
+index 79fa472cc8..681529b6f9 100644
+--- a/arch/arm/mach-aspeed/ast2600/Kconfig
++++ b/arch/arm/mach-aspeed/ast2600/Kconfig
+@@ -9,6 +9,12 @@ config EEPROM_FRU_PARSING
+ 	help
+ 	  enable/disable eeprom fru parsing feature.
+ 
++config FMC_DUAL_BOOT
++	bool FMC_DUAL_BOOT
++	default n
++	help
++	  enable/disable fmc watchdog 2 dual boot feature.
++
+ choice
+ 	prompt "AST2600 board select"
+ 	depends on ASPEED_AST2600
+diff --git a/arch/arm/mach-aspeed/ast2600/Makefile b/arch/arm/mach-aspeed/ast2600/Makefile
+index 4977d56ffd..c92c85f05e 100644
+--- a/arch/arm/mach-aspeed/ast2600/Makefile
++++ b/arch/arm/mach-aspeed/ast2600/Makefile
+@@ -1,3 +1,4 @@
+ obj-y   += platform.o board_common.o scu_info.o utils.o cache.o
+ obj-$(CONFIG_SPL_BUILD) += spl.o
+ obj-$(CONFIG_EEPROM_FRU_PARSING) += fru_parsing.o
++obj-$(CONFIG_FMC_DUAL_BOOT) += fmc_dual_boot.o
+diff --git a/arch/arm/mach-aspeed/ast2600/board_common.c b/arch/arm/mach-aspeed/ast2600/board_common.c
+index 70d2a97b5d..f7a50196ad 100644
+--- a/arch/arm/mach-aspeed/ast2600/board_common.c
++++ b/arch/arm/mach-aspeed/ast2600/board_common.c
+@@ -8,6 +8,7 @@
+ #include <timer.h>
+ #include <asm/io.h>
+ #include <asm/arch/timer.h>
++#include <asm/arch/fmc_dual_boot_ast2600.h>
+ #include <linux/bitops.h>
+ #include <linux/err.h>
+ #include <dm/uclass.h>
+@@ -74,6 +75,17 @@ __weak int board_init(void)
+ 
+ 	gd->bd->bi_boot_params = CONFIG_SYS_SDRAM_BASE + 0x100;
+ 
++#if CONFIG_IS_ENABLED(FMC_DUAL_BOOT)
++	if( readl(ASPEED_FMC_WDT2) & BIT(4) ){
++		fmc_disable_dual_boot();
++		printf("Disable FMC Wdt..\n");
++	}
++	else{
++		fmc_enable_dual_boot(120);
++		printf("Enable FMC Wdt to 120 seconds\n");
++	}
++#endif
++
+ #ifdef ASPEED_RMII_DAUGHTER_CARD
+ 	reset_eth_phy();
+ #endif
+diff --git a/include/configs/evb_ast2600_spl.h b/include/configs/evb_ast2600_spl.h
+index 23dd7ecd7f..54d79c5b2e 100644
+--- a/include/configs/evb_ast2600_spl.h
++++ b/include/configs/evb_ast2600_spl.h
+@@ -32,7 +32,9 @@
+ #undef CONFIG_EXTRA_ENV_SETTINGS
+ #define CONFIG_EXTRA_ENV_SETTINGS	\
+ 	"loadaddr=" STR(CONFIG_SYS_LOAD_ADDR) "\0"	\
+-	"bootspi=fdt addr 20100000 && fdt header get fitsize totalsize && cp.b 20100000 ${loadaddr} ${fitsize} && bootm; echo Error loading kernel FIT image\0"	\
++	"bootspi=fdt addr 20100000 && fdt header get fitsize totalsize && cp.b 20100000 ${loadaddr} ${fitsize} && bootm; echo Error loading kernel FIT image, boot alternative firmware; run bootalt\0" \
++	"wdt2bite=mw.l 0x1e620068 0x0a 1; mw.b 0x1e78500c 0x33 1; mw.b 0x1e620064 0x01\0" \
++	"bootalt=run wdt2bite\0" \
+ 	"verify=yes\0"	\
+ 	""
+ 
+diff --git a/common/autoboot.c b/common/autoboot.c
+index 94133eaeda..4cd25ca0f6 100644
+--- a/common/autoboot.c
++++ b/common/autoboot.c
+@@ -14,6 +14,9 @@
+ #include <post.h>
+ #include <u-boot/sha256.h>
+ #include <bootcount.h>
++#ifdef CONFIG_FMC_DUAL_BOOT
++#include <asm/arch/fmc_dual_boot_ast2600.h>
++#endif
+ 
+ DECLARE_GLOBAL_DATA_PTR;
+ 
+@@ -267,6 +270,15 @@ static int abortboot(int bootdelay)
+ 		gd->flags &= ~GD_FLG_SILENT;
+ #endif
+ 
++        if( abort ){
++#ifdef CONFIG_FMC_DUAL_BOOT
++		if( !(readl(ASPEED_FMC_WDT2) & BIT(4)) ){ /* only primary flash need stop FMC wdt */
++			fmc_disable_dual_boot();
++			printf("Disable FMC Wdt timer.\n");
++		}
++#endif
++	}
++
+ 	return abort;
+ }
+ 
+-- 
+2.34.1
+

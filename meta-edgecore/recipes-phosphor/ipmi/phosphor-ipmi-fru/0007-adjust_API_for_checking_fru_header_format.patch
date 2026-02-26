@@ -1,0 +1,30 @@
+diff --git a/writefrudata.cpp b/writefrudata.cpp
+index 91075dd..fcf9543 100644
+--- a/writefrudata.cpp
++++ b/writefrudata.cpp
+@@ -961,6 +961,12 @@ int validateFRUArea(const uint8_t fruid, const char* fruFilename,
+         }
+     } /*end of else*/
+ 
++    rc = ipmiValidateCommonHeader(fruData, dataLen);
++    if (rc < 0)
++    {
++        return cleanupError(fruFilePointer, fruAreaVec);
++    }
++
+     int hwmon_idx = -1;
+     char hw_version[5] = {0};
+     /*board-date format: 05/13/2020 10:10:00
+@@ -999,12 +1005,6 @@ int validateFRUArea(const uint8_t fruid, const char* fruFilename,
+         dataLen = nulen;
+     }
+ 
+-    rc = ipmiValidateCommonHeader(fruData, dataLen);
+-    if (rc < 0)
+-    {
+-        return cleanupError(fruFilePointer, fruAreaVec);
+-    }
+-
+     // Now that we validated the common header, populate various FRU sections if
+     // we have them here.
+     rc = ipmiPopulateFruAreas(fruData, dataLen, fruAreaVec);

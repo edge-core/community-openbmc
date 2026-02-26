@@ -1,0 +1,2 @@
+BMC_SYSFS_PATH=/sys/bus/i2c/devices/8-0050/eeprom
+FRUID_BMC=2

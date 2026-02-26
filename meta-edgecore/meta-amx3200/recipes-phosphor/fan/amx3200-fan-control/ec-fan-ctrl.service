@@ -1,0 +1,14 @@
+[Unit]
+Description=Thermal plan - Fan control
+After=dbus.service
+
+[Service]
+ExecStart=/usr/bin/ec-fan-ctrld
+Type=simple
+StandardOutput=tty
+StandardError=journal
+TTYPath=/dev/ttyS4
+SyslogIdentifier=ec-fan-ctrl
+
+[Install]
+#WantedBy=multi-user.target

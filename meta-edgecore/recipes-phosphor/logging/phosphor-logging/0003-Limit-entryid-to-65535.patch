@@ -1,0 +1,21 @@
+diff --git a/log_manager.cpp b/log_manager.cpp
+index 0c4caee..5518973 100644
+--- a/log_manager.cpp
++++ b/log_manager.cpp
+@@ -238,6 +238,16 @@ void Manager::createEntry(std::string errMsg, Entry::Level errLvl,
+     }
+ 
+     entryId++;
++
++    /*ipmi sel log entry id only support uint16, 0xffff is reserved index*/
++    if(entryId>=65535) entryId=1;
++   /*entry id is unique, but if entry id is duplicate, need erase older entry first*/
++    auto entryFound = entries.find(entryId);
++    if (entries.end() != entryFound)
++    {
++        erase(entryId);
++    }
++    /**/
+     if ((errLvl >= Entry::sevLowerLimit) && buffFullDelete)
+     {
+         infoErrors.push_back(entryId);

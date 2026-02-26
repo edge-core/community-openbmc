@@ -1,0 +1,10 @@
+[Match]
+Name=usb1
+[Link]
+MACAddress=02:00:00:01:00:01
+[Address]
+Address=192.168.201.200/24
+[Network]
+LinkLocalAddressing=ipv6
+IPv6AcceptRA=no
+DHCP=no

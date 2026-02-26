@@ -1,0 +1,328 @@
+diff --git a/selutility.cpp b/selutility.cpp
+index e6b28de..a7b41ef 100644
+--- a/selutility.cpp
++++ b/selutility.cpp
+@@ -124,6 +124,15 @@ void constructOEMSEL(uint8_t recordType, std::chrono::milliseconds timestamp,
+         memcpy(&record.event.oemEF.oemDefined, sensorData.data(),
+                std::min(sensorData.size(), static_cast<size_t>(oemEFDataSize)));
+     }
++    /*record type not 2, < 0xc0 */
++    else{
++        record.event.oemCD.timeStamp = static_cast<uint32_t>(
++            std::chrono::duration_cast<std::chrono::seconds>(timestamp)
++                .count());
++        record.event.oemCD.recordType = recordType;
++        memcpy(&record.event.oemCD.manufacturerID, sensorData.data(),
++               std::min(sensorData.size(), static_cast<size_t>(oemCDDataSize)));
++    }
+ }
+ 
+ void constructSEL(uint8_t recordType, std::chrono::milliseconds timestamp,
+diff --git a/storagehandler.cpp b/storagehandler.cpp
+index 200dece..a44d25f 100644
+--- a/storagehandler.cpp
++++ b/storagehandler.cpp
+@@ -74,6 +74,12 @@ using SELCacheMap = std::map<SELRecordID, SELEntry>;
+ 
+ SELCacheMap selCacheMap __attribute__((init_priority(101)));
+ bool selCacheMapInitialized;
++
++using SELTimeStamp = uint32_t;
++using SELCacheMapTime = std::map<SELTimeStamp, SELEntry>;
++SELCacheMapTime selCacheMapTime __attribute__((init_priority(101)));
++bool selCacheMapTimeInitialized;
++
+ std::unique_ptr<sdbusplus::bus::match_t> selAddedMatch
+     __attribute__((init_priority(101)));
+ std::unique_ptr<sdbusplus::bus::match_t> selRemovedMatch
+@@ -88,6 +94,46 @@ static inline uint16_t getLoggingId(const std::string& p)
+     return std::stoul(entryPath.filename().string());
+ }
+ 
++static inline uint32_t getLoggingTimeStamp(const std::string& p)
++{
++    namespace fs = std::filesystem;
++    fs::path entryPath(p);
++    uint16_t p_id= std::stoul(entryPath.filename().string());
++
++    for (auto it = selCacheMapTime.begin(); it != selCacheMapTime.end();)
++    {
++        if (it->second.eventRecord.recordID== p_id)
++            return it->first;
++        else
++            ++it;
++    }
++    return 0;
++}
++
++static inline bool checkLoggingTimeStamp(uint32_t p_timestamp)
++{
++    for (auto it = selCacheMapTime.begin(); it != selCacheMapTime.end();)
++    {
++        if (it->first== p_timestamp)
++            return true;
++        else
++            ++it;
++    }
++    return false;
++}
++
++static inline uint32_t getLoggingTimeStampById(uint16_t p_id)
++{
++    for (auto it = selCacheMapTime.begin(); it != selCacheMapTime.end();)
++    {
++        if (it->second.eventRecord.recordID== p_id)
++            return it->first;
++        else
++            ++it;
++    }
++    return 0;
++}
++
+ static inline std::string getLoggingObjPath(uint16_t id)
+ {
+     return std::string(ipmi::sel::logBasePath) + "/" + std::to_string(id);
+@@ -111,6 +157,31 @@ std::optional<std::pair<uint16_t, SELEntry>>
+     return std::nullopt;
+ }
+ 
++std::optional<std::pair<uint32_t, SELEntry>>
++    parseLoggingEntryTime(const std::string& p)
++{
++    try
++    {
++        ipmi::sel::GetSELEntryResponse record{};
++        record = ipmi::sel::convertLogEntrytoSEL(p);
++        auto id = record.event.eventRecord.timeStamp;
++        /*if timestamp is the same, key need modify*/
++        if(checkLoggingTimeStamp(id)==true){
++            ++id;
++            while(checkLoggingTimeStamp(id)==true){
++                ++id;
++            }
++        }
++        return std::pair<uint32_t, SELEntry>({id, std::move(record.event)});
++    }
++    catch (const std::exception& e)
++    {
++        fprintf(stderr, "Failed to convert %s to SEL time: %s\n", p.c_str(),
++                e.what());
++    }
++    return std::nullopt;
++}
++
+ static void selAddedCallback(sdbusplus::message_t& m)
+ {
+     sdbusplus::message::object_path objPath;
+@@ -124,10 +195,10 @@ static void selAddedCallback(sdbusplus::message_t& m)
+         return;
+     }
+     std::string p = objPath;
+-    auto entry = parseLoggingEntry(p);
++    auto entry = parseLoggingEntryTime(p);
+     if (entry)
+     {
+-        selCacheMap.insert(std::move(*entry));
++        selCacheMapTime.insert(std::move(*entry));
+     }
+ }
+ 
+@@ -145,7 +216,8 @@ static void selRemovedCallback(sdbusplus::message_t& m)
+     try
+     {
+         std::string p = objPath;
+-        selCacheMap.erase(getLoggingId(p));
++
++        selCacheMapTime.erase(getLoggingTimeStamp(p));
+     }
+     catch (const std::invalid_argument& e)
+     {
+@@ -156,10 +228,11 @@ static void selRemovedCallback(sdbusplus::message_t& m)
+ static void selUpdatedCallback(sdbusplus::message_t& m)
+ {
+     std::string p = m.get_path();
+-    auto entry = parseLoggingEntry(p);
++
++    auto entry = parseLoggingEntryTime(p);
+     if (entry)
+     {
+-        selCacheMap.insert_or_assign(entry->first, std::move(entry->second));
++        selCacheMapTime.insert_or_assign(entry->first, std::move(entry->second));
+     }
+ }
+ 
+@@ -205,13 +278,15 @@ void initSELCache()
+     }
+     for (const auto& p : paths)
+     {
+-        auto entry = parseLoggingEntry(p);
++        /*sort by timestamp*/
++        auto entry = parseLoggingEntryTime(p);
+         if (entry)
+         {
+-            selCacheMap.insert(std::move(*entry));
++            selCacheMapTime.insert(std::move(*entry));
+         }
+     }
+-    selCacheMapInitialized = true;
++
++    selCacheMapTimeInitialized = true;
+ }
+ 
+ /**
+@@ -252,18 +327,18 @@ ipmi::RspType<uint8_t,  // SEL revision.
+     // Most recent addition timestamp.
+     uint32_t addTimeStamp = ipmi::sel::invalidTimeStamp;
+ 
+-    if (!selCacheMapInitialized)
++    if (!selCacheMapTimeInitialized)
+     {
+         // In case the initSELCache() fails, try it again
+         initSELCache();
+     }
+-    if (!selCacheMap.empty())
++    if (!selCacheMapTime.empty())		
+     {
+-        entries = static_cast<uint16_t>(selCacheMap.size());
++        entries = static_cast<uint16_t>(selCacheMapTime.size());
+ 
+         try
+         {
+-            auto objPath = getLoggingObjPath(selCacheMap.rbegin()->first);
++            auto objPath = getLoggingObjPath(selCacheMapTime.rbegin()->second.eventRecord.recordID);
+             addTimeStamp = static_cast<uint32_t>(
+                 (ipmi::sel::getEntryTimeStamp(objPath).count()));
+         }
+@@ -322,58 +397,59 @@ ipmi_ret_t getSELEntry(ipmi_netfn_t, ipmi_cmd_t, ipmi_request_t request,
+         }
+     }
+ 
+-    if (!selCacheMapInitialized)
++    if (!selCacheMapTimeInitialized)
+     {
+         // In case the initSELCache() fails, try it again
+         initSELCache();
+     }
+ 
+-    if (selCacheMap.empty())
++    if (selCacheMapTime.empty())
+     {
+         *data_len = 0;
+         return IPMI_CC_SENSOR_INVALID;
+     }
+ 
+-    SELCacheMap::const_iterator iter;
++    SELCacheMapTime::const_iterator iter;
+ 
+     // Check for the requested SEL Entry.
+     if (requestData->selRecordID == ipmi::sel::firstEntry)
+     {
+-        iter = selCacheMap.begin();
++        iter = selCacheMapTime.begin();
+     }
+     else if (requestData->selRecordID == ipmi::sel::lastEntry)
+     {
+-        if (selCacheMap.size() > 1)
++        if (selCacheMapTime.size() > 1)
+         {
+-            iter = selCacheMap.end();
++            iter = selCacheMapTime.end();
+             --iter;
+         }
+         else
+         {
+             // Only one entry exists, return the first
+-            iter = selCacheMap.begin();
++            iter = selCacheMapTime.begin();
+         }
+     }
+     else
+     {
+-        iter = selCacheMap.find(requestData->selRecordID);
+-        if (iter == selCacheMap.end())
++        iter = selCacheMapTime.find(getLoggingTimeStampById(requestData->selRecordID));
++        if (iter == selCacheMapTime.end())
+         {
+             *data_len = 0;
+             return IPMI_CC_SENSOR_INVALID;
+         }
+     }
+-
++    /* Modify by time sort, use selCacheMapTime for output log*/
++    // Identify the next SEL record ID
+     ipmi::sel::GetSELEntryResponse record{0, iter->second};
+     // Identify the next SEL record ID
+     ++iter;
+-    if (iter == selCacheMap.end())
++    if (iter == selCacheMapTime.end())
+     {
+         record.nextRecordID = ipmi::sel::lastEntry;
+     }
+     else
+     {
+-        record.nextRecordID = iter->first;
++        record.nextRecordID = iter->second.eventRecord.recordID;
+     }
+ 
+     if (requestData->readLength == ipmi::sel::entireRecord)
+@@ -430,35 +506,35 @@ ipmi::RspType<uint16_t // deleted record ID
+     // deleted
+     cancelSELReservation();
+ 
+-    if (!selCacheMapInitialized)
++    if(!selCacheMapTimeInitialized)
+     {
+         // In case the initSELCache() fails, try it again
+         initSELCache();
+     }
+ 
+-    if (selCacheMap.empty())
++    if (selCacheMapTime.empty())
+     {
+         return ipmi::responseSensorInvalid();
+     }
+ 
+-    SELCacheMap::const_iterator iter;
++    SELCacheMapTime::const_iterator iter;
+     uint16_t delRecordID = 0;
+ 
+     if (selRecordID == ipmi::sel::firstEntry)
+     {
+-        delRecordID = selCacheMap.begin()->first;
++        delRecordID = selCacheMapTime.begin()->second.eventRecord.recordID;
+     }
+     else if (selRecordID == ipmi::sel::lastEntry)
+     {
+-        delRecordID = selCacheMap.rbegin()->first;
++        delRecordID = selCacheMapTime.rbegin()->second.eventRecord.recordID;
+     }
+     else
+     {
+         delRecordID = selRecordID;
+     }
+ 
+-    iter = selCacheMap.find(delRecordID);
+-    if (iter == selCacheMap.end())
++    iter = selCacheMapTime.find(getLoggingTimeStampById(delRecordID));
++    if (iter == selCacheMapTime.end())
+     {
+         return ipmi::responseSensorInvalid();
+     }
+@@ -466,7 +542,7 @@ ipmi::RspType<uint16_t // deleted record ID
+     sdbusplus::bus_t bus{ipmid_get_sd_bus_connection()};
+     std::string service;
+ 
+-    auto objPath = getLoggingObjPath(iter->first);
++    auto objPath = getLoggingObjPath(iter->second.eventRecord.recordID);
+     try
+     {
+         service = ipmi::getService(bus, ipmi::sel::logDeleteIntf, objPath);
+@@ -882,7 +958,7 @@ ipmi::RspType<uint8_t,  // SDR version
+ 
+ void register_netfn_storage_functions()
+ {
+-    selCacheMapInitialized = false;
++    selCacheMapTimeInitialized = false;
+     initSELCache();
+     // Handlers with dbus-sdr handler implementation.
+     // Do not register the hander if it dynamic sensors stack is used.

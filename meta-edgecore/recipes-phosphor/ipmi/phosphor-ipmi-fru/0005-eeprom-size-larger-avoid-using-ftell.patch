@@ -1,0 +1,29 @@
+diff --git a/writefrudata.cpp b/writefrudata.cpp
+index ab1309b..8417206 100644
+--- a/writefrudata.cpp
++++ b/writefrudata.cpp
+@@ -884,7 +884,7 @@ size_t create_empty_fru(uint8_t *fruData, const uint8_t fruid,
+ int validateFRUArea(const uint8_t fruid, const char* fruFilename,
+                     sdbusplus::bus_t& bus, const bool bmcOnlyFru)
+ {
+-    size_t dataLen = 0;
++    size_t dataLen = 256;
+     size_t bytesRead = 0;
+     size_t nulen = 0;
+     int rc = -1;
+@@ -932,6 +932,7 @@ int validateFRUArea(const uint8_t fruid, const char* fruFilename,
+         }
+ 
+         // Get the size of the file to see if it meets minimum requirement
++#if 0
+         if (std::fseek(fruFilePointer, 0, SEEK_END))
+         {
+             log<level::ERR>("Unable to seek FRU file",
+@@ -944,6 +945,7 @@ int validateFRUArea(const uint8_t fruid, const char* fruFilename,
+         dataLen = std::ftell(fruFilePointer);
+ 
+         std::rewind(fruFilePointer);
++#endif
+         bytesRead = std::fread(fruData, dataLen, 1, fruFilePointer);
+         if (bytesRead != 1)
+         {

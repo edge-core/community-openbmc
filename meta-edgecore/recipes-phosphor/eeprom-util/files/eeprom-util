@@ -1,0 +1,193 @@
+#!/bin/bash
+#
+# Copyright 2020-present Accton. All Rights Reserved.
+#
+# This program file is free software; you can redistribute it and/or modify it
+# under the terms of the GNU General Public License as published by the
+# Free Software Foundation; version 2 of the License.
+#
+# This program is distributed in the hope that it will be useful, but WITHOUT
+# ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or
+# FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License
+# for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with this program in a file named COPYING; if not, write to the
+# Free Software Foundation, Inc.,
+# 51 Franklin Street, Fifth Floor,
+# Boston, MA 02110-1301 USA
+#
+
+
+# shellcheck disable=SC1091
+PATH=/sbin:/bin:/usr/sbin:/usr/bin:/usr/local/bin
+
+PIDFILE=/var/run/eeprom-util.pid
+
+if [ -f "/usr/local/lib/print_eeprom_comp_lib" ]; then
+    source /usr/local/lib/print_eeprom_comp_lib
+fi
+
+if [ -f "/usr/local/lib/bmc_eeprom_lib" ]; then
+    source /usr/local/lib/bmc_eeprom_lib
+fi
+
+if [ -f "/usr/local/lib/cpu_eeprom_lib" ]; then
+    source /usr/local/lib/cpu_eeprom_lib
+fi
+
+if [ -f "/usr/local/lib/mb_eeprom_lib" ]; then
+    source /usr/local/lib/mb_eeprom_lib
+fi
+
+if [ -f "/usr/local/lib/psu_eeprom_lib" ]; then
+    source /usr/local/lib/psu_eeprom_lib
+fi
+
+
+trap remove_pid_file INT TERM QUIT EXIT
+
+usage() {
+    prog=$(basename "$0")
+    echo "Usage: $prog FRU --dump COMPONENT IMAGE_PATH"
+    echo "       $prog FRU --write_protect COMPONENT [enable|disable]"
+    echo
+    echo "FRU        : COMPONENT"
+    echo "---------- : ----------"
+    print_eeprom_comp
+}
+
+check_duplicate_process() {
+    if [ -f $PIDFILE ]; then
+        echo >&2 "Another process is running..."
+        exit 255
+    fi
+
+    touch $PIDFILE
+    # Check lock file is created or not
+    if [ ! -f $PIDFILE ]; then
+        echo >&2 "Cannot create lock file!"
+        exit 255
+    fi
+    echo $$ > $PIDFILE
+}
+
+remove_pid_file() {
+    local pid
+
+    if [ -f $PIDFILE ]; then
+        pid=$(cat $PIDFILE)
+        if [ "$pid" = "$$" ]; then
+            rm $PIDFILE
+        fi
+    fi
+}
+
+# $1: Component
+# $2: Operation
+do_write_protect() {
+  local component=$1
+  local operation=$2
+  local write_protect_ret
+
+  if [ "$FRU" = "all" ] ; then
+      write_protect_ret=1
+  elif [ "$(is_valid_eeprom_fru "$FRU")" = "true" ]; then
+      if [ "$(is_valid_eeprom_component "$FRU" "$component")" = "true" ]; then
+
+          do_"$FRU"_write_protect "$component" "$operation"
+          write_protect_ret=$?
+
+          echo -n >&2 "Do $operation write protect of $FRU : $component"
+          if [ "$write_protect_ret" -eq "$EEPROM_STATUS_SUCCESS" ]; then
+              echo >&2 " succeeded"
+          else
+              if [ "$write_protect_ret" -eq "$EEPROM_STATUS_NOT_SUPPORTED" ]; then
+                  echo >&2 " not supported"
+              else
+                  echo >&2 " fail"
+              fi
+          fi
+      else
+          write_protect_ret=1
+      fi
+  else
+      write_protect_ret=1
+  fi
+
+  return $write_protect_ret
+}
+
+
+do_dump() {
+  local component=$1
+  local iamge=$2
+  local dump_ret
+
+  if [ "$FRU" = "all" ] ; then
+      dump_ret=1
+  elif [ "$(is_valid_eeprom_fru "$FRU")" = "true" ]; then
+      if [ "$(is_valid_eeprom_component "$FRU" "$component")" = "true" ]; then
+          do_"$FRU"_dump "$component" "$iamge"
+          dump_ret=$?
+
+          echo -n >&2 "Dump of $FRU : $component"
+          if [ "$dump_ret" -eq "$EEPROM_STATUS_SUCCESS" ]; then
+              echo >&2 " succeeded"
+          else
+              if [ "$dump_ret" -eq "$EEPROM_STATUS_NOT_SUPPORTED" ]; then
+                  echo >&2 " not supported"
+              else
+                  echo >&2 " fail"
+              fi
+          fi
+      else
+          dump_ret=1
+      fi
+  else
+      dump_ret=1
+  fi
+
+  return $dump_ret
+}
+
+# Check number of parameters
+if [ $# -lt 2 ]; then
+    usage
+    exit 1
+fi
+
+check_duplicate_process
+
+FRU="$1"
+shift
+OPERATION="$1"
+shift
+
+if [ "$OPERATION" = "--dump" ] || [ "$OPERATION" = "--write_protect" ]; then
+    if [ $# -ne 2 ]; then
+        usage
+        exit 1
+    fi
+
+    if [ "$OPERATION" = "--dump" ]; then
+        do_dump "$@"
+        ret=$?
+
+        if [ $"$ret" -eq 1 ]; then
+            usage
+        fi
+    else
+        do_write_protect "$@"
+        ret=$?
+
+        if [ $"$ret" -eq 1 ]; then
+            usage
+        fi
+    fi
+else
+    usage
+    exit 1
+fi
+
+exit $ret

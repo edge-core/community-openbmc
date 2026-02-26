@@ -1,0 +1,199 @@
+#!/bin/bash
+#
+# Copyright 2021-present Accton. All Rights Reserved.
+#
+# This program file is free software; you can redistribute it and/or modify it
+# under the terms of the GNU General Public License as published by the
+# Free Software Foundation; version 2 of the License.
+#
+# This program is distributed in the hope that it will be useful, but WITHOUT
+# ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or
+# FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License
+# for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with this program in a file named COPYING; if not, write to the
+# Free Software Foundation, Inc.,
+# 51 Franklin Street, Fifth Floor,
+# Boston, MA 02110-1301 USA
+#
+
+bmc_chip_check() {
+    AST26XXA0=0x05000000
+    AST26XXA1A2=0x05010000
+    AST26XXA3=0x05030000
+    # Get BMC CPU information and SOC ID
+    CPU_INFO=$(cat /proc/cpuinfo)
+    if [[ $CPU_INFO = *ARMv7* ]]; then
+        ID=$(devmem 0x1e6e2004)
+        ID=$((ID & 0xffff0000))
+        if [ $((ID)) -eq $((AST26XXA0)) ] || [ $((ID)) -eq $((AST26XXA1A2)) ] ||
+           [ $((ID)) -eq $((AST26XXA3)) ]; then
+            echo "ast2600"
+        fi
+    else
+        echo "ast2400/ast2500"
+    fi
+}
+
+check_boot_source_ast2400_ast2500(){
+    # Please refer to reg WDT1/WDT2 Control Register definition to
+    # understand this code block, WDT1 is on page 646 of ast2500v16.pdf
+    # and WDT2 is on page 649 of ast2500v16.pdf
+    # get watch dog1 timeout status register
+    wdt1=$(devmem "0x1e785010")
+
+    # get watch dog2 timeout status register
+    wdt2=$(devmem "0x1e785030")
+
+    wdt1_timeout_cnt=$(( ((wdt1 & 0xff00) >> 8) ))
+    wdt2_timeout_cnt=$(( ((wdt2 & 0xff00) >> 8) ))
+    wdt1_boot_code_source=$(( ((wdt1 & 0x2) >> 1) ))
+    wdt2_boot_code_source=$(( ((wdt2 & 0x2) >> 1) ))
+    boot_code_source=0
+
+    # Check both WDT1 and WDT2 to indicate the boot source
+    if [ $wdt1_timeout_cnt -ge 1 ] && [ $wdt1_boot_code_source -eq 1 ]; then
+        boot_code_source=1
+    elif [ $wdt2_timeout_cnt -ge 1 ] && [ $wdt2_boot_code_source -eq 1 ]; then
+        boot_code_source=1
+    fi
+
+    echo $boot_code_source
+}
+
+bmc_boot_info_ast2400_ast2500() {
+    # get watch dog1 timeout status register
+    wdt1=$(devmem "0x1e785010")
+
+    # get watch dog2 timeout status register
+    wdt2=$(devmem "0x1e785030")
+
+    wdt1_timeout_cnt=$(( ((wdt1 & 0xff00) >> 8) ))
+    wdt2_timeout_cnt=$(( ((wdt2 & 0xff00) >> 8) ))
+
+    boot_code_source=$(check_boot_source_ast2400_ast2500)
+
+    boot_source="Master Flash"
+    if [ $((boot_code_source)) -eq 1 ]
+    then
+      boot_source="Slave Flash"
+    fi
+
+    echo "WDT1 Timeout Count: " $wdt1_timeout_cnt
+    echo "WDT2 Timeout Count: " $wdt2_timeout_cnt
+    echo "Current Boot Code Source: $boot_source"
+}
+
+bmc_boot_from_ast2400_ast2500() {
+    # Please refer to reg WDT1/WDT2 Control Register definition to
+    # understand this code block, WDT1 is on page 646 of ast2500v16.pdf
+    # and WDT2 is on page 649 of ast2500v16.pdf
+    # Enable watchdog reset_system_after_timeout bit and WDT_enable_signal bit.
+    # Refer to ast2500v16.pdf page 650th.
+    boot_source=0x00000013
+    boot_code_source=$(check_boot_source_ast2400_ast2500)
+    if [ "$1" = "master" ]; then
+        if [ $((boot_code_source)) -eq 0 ]; then
+            echo "Current boot source is master, no need to switch."
+            return 0
+        fi
+        # Set bit_7 to 0 : Use default boot code whenever WDT reset.
+        boot_source=0x00000033
+    elif [ "$1" = "slave" ]; then
+        if [ $((boot_code_source)) -eq 1 ]; then
+            echo "Current boot source is slave, no need to switch."
+            return 0
+        fi
+        # No matter BMC boot from any one of master and slave.
+        # Set bit_7 to 1 : Use second boot code whenever WDT reset.
+        # And the sencond boot code stands for the other boot source.
+        boot_source=0x000000b3
+    fi
+    echo "BMC will switch to $1 after 10 seconds..."
+    # Clear WDT1 counter and boot code source status
+    devmem "0x1e785014" w 0x77
+    # Clear WDT2 counter and boot code source status
+    devmem "0x1e785034" w 0x77
+    # Set WDT time out 10s, 0x00989680 = 10,000,000 us
+    devmem "0x1e785024" 32 0x00989680
+    # WDT magic number to restart WDT counter to decrease.
+    devmem "0x1e785028" 32 0x4755
+    devmem "0x1e78502c" 32 $boot_source
+}
+
+bmc_boot_info_ast2600() {
+    # Please refer to reg WDT1/WDT2 Control Register definition to
+    # understand this code block, WDT1 is on page 758 of ast2620.pdf
+    # and WDT2 is on page 232 of ast2620.pdf
+    # get watch dog1 timeout status register
+    wdt1=$(devmem 0x1e785010)
+
+    # get watch dog2 timeout status register
+    wdt2=$(devmem 0x1E620064 )
+
+    wdt1_timeout_cnt=$(( ((wdt1 & 0xff00) >> 8) ))
+    wdt2_timeout_cnt=$(( ((wdt2 & 0xff00) >> 8) ))
+    boot_code_source=$(( ((wdt2 & 0x10) >> 4) ))
+
+    boot_source="Master Flash"
+    if [ $boot_code_source -eq 1 ]
+    then
+      boot_source="Slave Flash"
+    fi
+
+    echo "WDT1 Timeout Count: " $wdt1_timeout_cnt
+    echo "WDT2 Timeout Count: " $wdt2_timeout_cnt
+    echo "Current Boot Code Source: $boot_source"
+}
+
+bmc_boot_from_ast2600() {
+    # Please refer to reg WDT2 Control Register definition to
+    # understand this code block, WDT2 is on page 232 of ast2620.pdf
+    # Enable watchdog reset_system_after_timeout bit and WDT_enable_signal bit.
+    # Refer to ast2620.pdf page 232.
+    boot_source=0x00000000
+    wdt2=$(devmem 0x1E620064)
+    boot_code_source=$(( (wdt2 & 0x10) >> 4 ))
+    if [ "$1" = "master" ]; then
+        if [ $boot_code_source = 0 ]; then
+            echo "Current boot source is master, no need to switch."
+            return 0
+        fi
+        # No matter BMC boot from any one of master and slave.
+        # Set bit_7 to 1 : Use second boot code whenever WDT reset.
+        # And the sencond boot code stands for the other boot source.
+        boot_source=0x00000001
+    elif [ "$1" = "slave" ]; then
+        if [ $boot_code_source = 1 ]; then
+            echo "Current boot source is slave, no need to switch."
+            return 0
+        fi
+        # No matter BMC boot from any one of master and slave.
+        # Set bit_7 to 1 : Use second boot code whenever WDT reset.
+        # And the sencond boot code stands for the other boot source.
+        boot_source=0x00000001
+    fi
+    echo "BMC will switch to $1 after 2 seconds    ..."
+    # Set WDT time out 2s, 0x00000014 = 2s
+    devmem 0x1E620068 32 0x00000014
+    # WDT magic number to restart WDT counter to decrease.
+    devmem 0x1E62006C 32 0xFFFF4755
+    devmem 0x1E620064 32 $boot_source
+}
+
+bmc_boot_info() {
+    if [ "$(bmc_chip_check)" = "ast2600" ]; then
+        bmc_boot_info_ast2600
+    else
+        bmc_boot_info_ast2400_ast2500
+    fi
+}
+
+bmc_boot_from() {
+    if [ "$(bmc_chip_check)" = "ast2600" ]; then
+        bmc_boot_from_ast2600 "$1"
+    else
+        bmc_boot_from_ast2400_ast2500 "$1"
+    fi
+}

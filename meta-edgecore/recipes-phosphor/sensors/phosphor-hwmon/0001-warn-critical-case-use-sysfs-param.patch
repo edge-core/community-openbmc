@@ -1,0 +1,136 @@
+From 0f910c9a2a61f2dcb5bdbb7140cb4c973cf7026b Mon Sep 17 00:00:00 2001
+From: simon_fan <simon_fan@edge-core.com>
+Date: Sun, 1 Aug 2021 08:39:11 +0800
+Subject: [PATCH] warn/critical condition use sysfs param.
+
+---
+ hwmon.hpp      |  8 ++++++++
+ mainloop.cpp   | 45 ++++++++++++++++++++++++++++++++++++++++-----
+ thresholds.hpp | 24 ++++++++++++++++++++++++
+ 3 files changed, 72 insertions(+), 5 deletions(-)
+
+diff --git a/hwmon.hpp b/hwmon.hpp
+index c02ec52..6ca4626 100644
+--- a/hwmon.hpp
++++ b/hwmon.hpp
+@@ -16,6 +16,10 @@ static constexpr auto cenable = "enable";
+ static constexpr auto cfault = "fault";
+ static constexpr auto caverage = "average";
+ static constexpr auto caverage_interval = "average_interval";
++static constexpr auto cwarn_hi = "max";
++static constexpr auto cwarn_lo = "min";
++static constexpr auto ccrit_hi = "crit";
++static constexpr auto ccrit_lo = "lcrit";
+
+ static const std::string input = cinput;
+ static const std::string label = clabel;
+@@ -24,6 +28,10 @@ static const std::string enable = cenable;
+ static const std::string fault = cfault;
+ static const std::string average = caverage;
+ static const std::string average_interval = caverage_interval;
++static const std::string warn_hi = cwarn_hi;
++static const std::string warn_lo = cwarn_lo;
++static const std::string crit_hi = ccrit_hi;
++static const std::string crit_lo = ccrit_lo;
+ } // namespace entry
+
+ namespace type
+diff --git a/mainloop.cpp b/mainloop.cpp
+index bd334a0..77adbd4 100644
+--- a/mainloop.cpp
++++ b/mainloop.cpp
+@@ -198,6 +198,7 @@ SensorIdentifiers
+ std::optional<ObjectStateData>
+     MainLoop::getObject(SensorSet::container_t::const_reference sensor)
+ {
++    namespace fs = std::filesystem;
+     auto properties = getIdentifiers(sensor);
+     if (std::get<sensorID>(properties).empty() ||
+         std::get<sensorLabel>(properties).empty())
+@@ -295,11 +296,45 @@ std::optional<ObjectStateData>
+     auto sensorValue = valueInterface->value();
+     int64_t scale = sensorObj->getScale();
+
+-    addThreshold<WarningObject>(sensorSysfsType, std::get<sensorID>(properties),
+-                                sensorValue, info, scale);
+-    addThreshold<CriticalObject>(sensorSysfsType,
+-                                 std::get<sensorID>(properties), sensorValue,
+-                                 info, scale);
++    if( NULL == addThreshold<WarningObject>(sensorSysfsType, std::get<sensorID>(properties),
++                                sensorValue, info, scale) ){
++        std::string sysfsHi = sysfs::make_sysfs_path(
++                _ioAccess->path(), sensorSysfsType, sensorSysfsNum, hwmon::entry::cwarn_hi);
++        std::string sysfsLo = sysfs::make_sysfs_path(
++                _ioAccess->path(), sensorSysfsType, sensorSysfsNum, hwmon::entry::cwarn_lo);
++        if (fs::exists(sysfsHi)) {
++            int64_t tHi = _ioAccess->read(sensorSysfsType, sensorSysfsNum,
++                                             hwmon::entry::cwarn_hi,
++                                             hwmonio::retries, hwmonio::delay);
++            int64_t tLo = 0;
++            if (fs::exists(sysfsLo)) {
++                tLo = _ioAccess->read(sensorSysfsType, sensorSysfsNum,
++                                             hwmon::entry::cwarn_lo,
++                                             hwmonio::retries, hwmonio::delay);
++            }
++            addThresholdBySysfs<WarningObject>(tHi, tLo, sensorValue, info, scale);
++        }
++    }
++
++    if( NULL == addThreshold<CriticalObject>(sensorSysfsType, std::get<sensorID>(properties),
++                                sensorValue, info, scale) ){
++        std::string sysfsHi = sysfs::make_sysfs_path(
++                _ioAccess->path(), sensorSysfsType, sensorSysfsNum, hwmon::entry::ccrit_hi);
++        std::string sysfsLo = sysfs::make_sysfs_path(
++                _ioAccess->path(), sensorSysfsType, sensorSysfsNum, hwmon::entry::ccrit_lo);
++        if (fs::exists(sysfsHi)) {
++            int64_t tHi = _ioAccess->read(sensorSysfsType, sensorSysfsNum,
++                                             hwmon::entry::ccrit_hi,
++                                             hwmonio::retries, hwmonio::delay);
++            int64_t tLo = 0;
++            if (fs::exists(sysfsLo)) {
++                tLo = _ioAccess->read(sensorSysfsType, sensorSysfsNum,
++                                             hwmon::entry::ccrit_lo,
++                                             hwmonio::retries, hwmonio::delay);
++            }
++            addThresholdBySysfs<CriticalObject>(tHi, tLo, sensorValue, info, scale);
++        }
++    }
+
+     auto target =
+         addTarget<hwmon::FanSpeed>(sensorSetKey, _ioAccess, _devPath, info);
+diff --git a/thresholds.hpp b/thresholds.hpp
+index 4d2fcff..d0809bc 100644
+--- a/thresholds.hpp
++++ b/thresholds.hpp
+@@ -176,4 +176,28 @@ auto addThreshold(const std::string& sensorType, const std::string& sensorID,
+     return iface;
+ }
+
++template <typename T>
++auto addThresholdBySysfs(int64_t tHi, int64_t tLo, int64_t value,
++                  ObjectInfo& info, int64_t scale)
++{
++    auto& objPath = std::get<std::string>(info);
++    auto& obj = std::get<InterfaceMap>(info);
++    std::shared_ptr<T> iface;
++
++    //static constexpr bool deferSignals = true;
++    auto& bus = *std::get<sdbusplus::bus_t*>(info);
++
++    iface = std::make_shared<T>(bus, objPath.c_str(), T::action::emit_no_signals);
++    auto lo = tLo * std::pow(10, scale);
++    auto hi = tHi * std::pow(10, scale);
++    (*iface.*Thresholds<T>::setLo)(lo);
++    (*iface.*Thresholds<T>::setHi)(hi);
++    (*iface.*Thresholds<T>::alarmLo)(value <= lo);
++    (*iface.*Thresholds<T>::alarmHi)(value >= hi);
++    auto type = Thresholds<T>::type;
++    obj[type] = iface;
++
++    return iface;
++}
++
+ // vim: tabstop=8 expandtab shiftwidth=4 softtabstop=4
+--
+2.20.1
+

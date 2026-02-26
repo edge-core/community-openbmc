@@ -1,0 +1,219 @@
+From d36e429e6f575cb0fc65a2900da9db1f5a489ed9 Mon Sep 17 00:00:00 2001
+From: david_tseng <david_tseng@accton.com>
+Date: Wed, 29 Oct 2025 11:13:45 +0800
+Subject: [PATCH] Modify NCSI driver to support VLAN mode #1
+
+---
+ .../devicetree/bindings/net/ncsi.yaml         | 34 ++++++++++++
+ MAINTAINERS                                   |  2 +
+ drivers/net/ethernet/faraday/ftgmac100.c      |  3 --
+ include/dt-bindings/net/ncsi.h                | 15 ++++++
+ net/ncsi/internal.h                           |  5 +-
+ net/ncsi/ncsi-manage.c                        | 53 ++++++++++++++++---
+ 6 files changed, 100 insertions(+), 12 deletions(-)
+ create mode 100644 Documentation/devicetree/bindings/net/ncsi.yaml
+ create mode 100644 include/dt-bindings/net/ncsi.h
+
+diff --git a/Documentation/devicetree/bindings/net/ncsi.yaml b/Documentation/devicetree/bindings/net/ncsi.yaml
+new file mode 100644
+index 000000000000..ec76ae9a77a9
+--- /dev/null
++++ b/Documentation/devicetree/bindings/net/ncsi.yaml
+@@ -0,0 +1,34 @@
++# SPDX-License-Identifier: (GPL-2.0-only OR BSD-2-Clause)
++%YAML 1.2
++---
++$id: http://devicetree.org/schemas/net/ncsi.yaml#
++$schema: http://devicetree.org/meta-schemas/core.yaml#
++
++title: Network Controller Sideband Interface (NCSI)
++
++maintainers:
++  - Samuel Mendoza-Jonas <sam@mendozajonas.com>
++
++description: |
++  Bindings for the Network Controller Sideband Interface (NCSI) driver
++
++properties:
++  ncsi,vlan-mode:
++    description: VLAN mode used on the NCSI device.
++    $ref: /schemas/types.yaml#/definitions/uint32
++    enum: [0, 1, 2, 3]
++
++examples:
++  - |
++    #include <dt-bindings/net/ncsi.h>
++
++    mac0: ethernet@1e660000 {
++      compatible = "aspeed,ast2600-mac", "faraday,ftgmac100";
++      reg = <0x1e660000 0x180>;
++      status = "okay";
++
++      use-ncsi;
++      ncsi,vlan-mode = <NCSI_VLAN_MODE_ANY>;
++    };
++
++...
+diff --git a/MAINTAINERS b/MAINTAINERS
+index de8a86e6c13a..707a76b6b277 100644
+--- a/MAINTAINERS
++++ b/MAINTAINERS
+@@ -12952,6 +12952,8 @@ F:	drivers/scsi/sun3_scsi_vme.c
+ NCSI LIBRARY
+ M:	Samuel Mendoza-Jonas <sam@mendozajonas.com>
+ S:	Maintained
++F:	Documentation/devicetree/bindings/net/ncsi.yaml
++F:	include/dt-bindings/net/ncsi.h
+ F:	net/ncsi/
+ 
+ NCT6775 HARDWARE MONITOR DRIVER - CORE & PLATFORM DRIVER
+diff --git a/drivers/net/ethernet/faraday/ftgmac100.c b/drivers/net/ethernet/faraday/ftgmac100.c
+index 58d74ab77b6f..8edf7fc66aec 100644
+--- a/drivers/net/ethernet/faraday/ftgmac100.c
++++ b/drivers/net/ethernet/faraday/ftgmac100.c
+@@ -1940,9 +1940,6 @@ static int ftgmac100_probe(struct platform_device *pdev)
+ 		NETIF_F_GRO | NETIF_F_SG | NETIF_F_HW_VLAN_CTAG_RX |
+ 		NETIF_F_HW_VLAN_CTAG_TX;
+ 
+-	if (priv->use_ncsi)
+-		netdev->hw_features |= NETIF_F_HW_VLAN_CTAG_FILTER;
+-
+ 	/* AST2400  doesn't have working HW checksum generation */
+ 	if (np && (of_device_is_compatible(np, "aspeed,ast2400-mac")))
+ 		netdev->hw_features &= ~NETIF_F_HW_CSUM;
+diff --git a/include/dt-bindings/net/ncsi.h b/include/dt-bindings/net/ncsi.h
+new file mode 100644
+index 000000000000..63d034833fe9
+--- /dev/null
++++ b/include/dt-bindings/net/ncsi.h
+@@ -0,0 +1,15 @@
++/* SPDX-License-Identifier: GPL-2.0-or-later */
++/*
++ * Device Tree constants for NCSI
++ */
++
++#ifndef _DT_BINDINGS_NCSI_H
++#define _DT_BINDINGS_NCSI_H
++
++/* VLAN Modes */
++#define NCSI_VLAN_MODE_DISABLED	0
++#define NCSI_VLAN_MODE_ONLY		1
++#define NCSI_VLAN_MODE_FILTERED	2
++#define NCSI_VLAN_MODE_ANY		3
++
++#endif
+diff --git a/net/ncsi/internal.h b/net/ncsi/internal.h
+index 03757e76bb6b..7f546c28f446 100644
+--- a/net/ncsi/internal.h
++++ b/net/ncsi/internal.h
+@@ -46,8 +46,8 @@ enum {
+ 	NCSI_CAP_AEN_HDS                 = 0x04, /* HNC driver status        */
+ 	NCSI_CAP_AEN_MASK                = 0x07,
+ 	NCSI_CAP_VLAN_ONLY               = 0x01, /* Filter VLAN packet only  */
+-	NCSI_CAP_VLAN_NO                 = 0x02, /* Filter VLAN and non-VLAN */
+-	NCSI_CAP_VLAN_ANY                = 0x04, /* Filter Any-and-non-VLAN  */
++	NCSI_CAP_VLAN_FILTERED           = 0x02, /* Filter VLAN and non-VLAN */
++	NCSI_CAP_VLAN_ANY                = 0x03, /* Filter Any-and-non-VLAN  */
+ 	NCSI_CAP_VLAN_MASK               = 0x07
+ };
+ 
+@@ -334,6 +334,7 @@ struct ncsi_dev_priv {
+ 	struct work_struct  work;            /* For channel management     */
+ 	struct packet_type  ptype;           /* NCSI packet Rx handler     */
+ 	struct list_head    node;            /* Form NCSI device list      */
++	u32		    vlan_mode;	     /* VLAN mode                  */
+ #define NCSI_MAX_VLAN_VIDS	15
+ 	struct list_head    vlan_vids;       /* List of active VLAN IDs */
+ 
+diff --git a/net/ncsi/ncsi-manage.c b/net/ncsi/ncsi-manage.c
+index 7121ce2a47c0..f982d3bf344e 100644
+--- a/net/ncsi/ncsi-manage.c
++++ b/net/ncsi/ncsi-manage.c
+@@ -10,6 +10,7 @@
+ #include <linux/skbuff.h>
+ #include <linux/of.h>
+ #include <linux/platform_device.h>
++#include <dt-bindings/net/ncsi.h>
+ 
+ #include <net/ncsi.h>
+ #include <net/net_namespace.h>
+@@ -1042,7 +1043,12 @@ static void ncsi_configure_channel(struct ncsi_dev_priv *ndp)
+ 		nd->state = ncsi_dev_state_config_oem_gma;
+ 		break;
+ 	case ncsi_dev_state_config_oem_gma:
+-		nd->state = ncsi_dev_state_config_clear_vids;
++		if (ndp->vlan_mode == NCSI_VLAN_MODE_ONLY || ndp->vlan_mode == NCSI_VLAN_MODE_FILTERED) {
++			nd->state = ncsi_dev_state_config_clear_vids;
++		}
++		else {
++			nd->state = ncsi_dev_state_config_ev;
++		}
+ 		ret = -1;
+ 
+ #if IS_ENABLED(CONFIG_NCSI_OEM_CMD_GET_MAC)
+@@ -1094,11 +1100,15 @@ static void ncsi_configure_channel(struct ncsi_dev_priv *ndp)
+ 			nd->state = ncsi_dev_state_config_svf;
+ 		/* Enable/Disable the VLAN filter */
+ 		} else if (nd->state == ncsi_dev_state_config_ev) {
+-			if (list_empty(&ndp->vlan_vids)) {
+-				nca.type = NCSI_PKT_CMD_DV;
+-			} else {
++			if (!list_empty(&ndp->vlan_vids) &&
++				(ndp->vlan_mode == NCSI_VLAN_MODE_ONLY || ndp->vlan_mode == NCSI_VLAN_MODE_FILTERED)) {
++ 				nca.type = NCSI_PKT_CMD_EV;
++				nca.bytes[3] = ndp->vlan_mode;
++			} else if (ndp->vlan_mode == NCSI_VLAN_MODE_ANY) {
+ 				nca.type = NCSI_PKT_CMD_EV;
+-				nca.bytes[3] = NCSI_CAP_VLAN_NO;
++				nca.bytes[3] = NCSI_CAP_VLAN_ANY;
++			} else {
++				nca.type = NCSI_PKT_CMD_DV;
+ 			}
+ 			nd->state = ncsi_dev_state_config_sma;
+ 		} else if (nd->state == ncsi_dev_state_config_sma) {
+@@ -1800,11 +1810,40 @@ struct ncsi_dev *ncsi_register_dev(struct net_device *dev,
+ 	ndp->ptype.dev = dev;
+ 	dev_add_pack(&ndp->ptype);
+ 
++	/* Set default VLAN mode (filtered) */
++	ndp->vlan_mode = NCSI_VLAN_MODE_FILTERED;
++
+ 	pdev = to_platform_device(dev->dev.parent);
+ 	if (pdev) {
+ 		np = pdev->dev.of_node;
+-		if (np && of_get_property(np, "mlx,multi-host", NULL))
+-			ndp->mlx_multi_host = true;
++		if (np) {
++			u32 vlan_mode;
++
++			if (!of_property_read_u32(np, "ncsi,vlan-mode", &vlan_mode)) {
++				if (vlan_mode > NCSI_VLAN_MODE_ANY ||
++				    vlan_mode == NCSI_VLAN_MODE_FILTERED)
++					dev_warn(&pdev->dev, "NCSI: Unsupported VLAN mode %u",
++						 vlan_mode);
++				else
++					ndp->vlan_mode = vlan_mode;
++				dev_info(&pdev->dev, "NCSI: Configured VLAN mode %u",
++					 ndp->vlan_mode);
++			}
++			if (of_get_property(np, "mlx,multi-host", NULL))
++				ndp->mlx_multi_host = true;
++		}
++	}
++
++ 	/* Enable hardware VLAN filtering */
++	if (ndp->vlan_mode == NCSI_VLAN_MODE_FILTERED &&
++	    dev->netdev_ops->ndo_vlan_rx_add_vid == ncsi_vlan_rx_add_vid &&
++ 	    dev->netdev_ops->ndo_vlan_rx_kill_vid == ncsi_vlan_rx_kill_vid) {
++ 		dev->hw_features |= NETIF_F_HW_VLAN_CTAG_FILTER;
++	} else if (ndp->vlan_mode == NCSI_VLAN_MODE_ONLY &&
++	    dev->netdev_ops->ndo_vlan_rx_add_vid == ncsi_vlan_rx_add_vid &&
++ 	    dev->netdev_ops->ndo_vlan_rx_kill_vid == ncsi_vlan_rx_kill_vid) {
++ 		dev->hw_features |= NETIF_F_HW_VLAN_CTAG_FILTER;
++		dev->features    |= NETIF_F_HW_VLAN_CTAG_FILTER;
+ 	}
+ 
+ 	return nd;
+-- 
+2.34.1
+

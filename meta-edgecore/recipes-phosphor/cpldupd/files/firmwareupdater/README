@@ -1,0 +1,35 @@
+config.mk
+./src/sys-intf/jtagport/Makefile
+./boards/xxx.board
+
+Build:
+======
+    $ cd firmwareupdater/
+    $ make distclean
+    $ make xxx.board
+    $ make    
+
+-- FIXME --
+1) build target not include all *.o in build/
+
+2) no need to modify jtagport/Makefile if add a new board
+
+3) update speed need improvement
+
+4) must write result check method
+
+5) display running status
+
+6) Add delay by clock() c function
+
+7) add version check comment after upgrade
+
+8) Add standalone release version
+
+9) Add release for specific boards
+
+10) Add I2C smb/i2c xfer config
+
+11) put .depend to build/
+
+12) Add microsemi config
